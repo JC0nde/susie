@@ -254,8 +254,6 @@ else
     echo "[SKIP]  LLM Module: Context discovery matrix framework missing."
 fi
 
-rm -f dist_tmp/build-version.txt
-
 # ATOMIC SWAP: Zero-downtime hot-swap replacing production directory
 if [ -d "dist" ]; then
     mv dist dist_old

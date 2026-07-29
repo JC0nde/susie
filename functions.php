@@ -112,7 +112,8 @@ function get_blog_posts() {
             'description'      => $meta['description'] ?? 'A minimalist post.',
             'author'           => $meta['author'] ?? $site_author, 
             'category'         => $meta['category'] ?? 'General',
-            'excerpt_markdown' => implode("\n\n", $excerpt_lines)
+            'excerpt_markdown' => implode("\n\n", $excerpt_lines),
+            'content_markdown' => $clean_markdown
         ];
     }
     
