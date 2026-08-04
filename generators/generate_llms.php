@@ -31,13 +31,16 @@ if (is_dir('pages')) {
             $filename_raw = $file->getBasename();
             if (in_array($filename_raw, $ignore_files)) continue;
 
-            // Construction du slug relatif
+            // Slug relatif complet, sous-dossiers compris (ex: projets/susie).
+            // PATHINFO_FILENAME seul aurait jeté le sous-dossier et renvoyé
+            // juste "susie" pour pages/projets/susie.md.
             $relative_path = str_replace('pages/', '', $file->getPathname());
-            $slug = pathinfo($relative_path, PATHINFO_FILENAME);
+            $slug = preg_replace('/\.(php|md)$/i', '', $relative_path);
+            $basename_slug = pathinfo($slug, PATHINFO_BASENAME);
 
-            if ($slug !== 'index' && $slug !== '404') {
-                $title = ucfirst(str_replace('-', ' ', $slug));
-                $pages_links .= "- [{$title}]({$llms_base_url}/{$slug})\n";
+            if ($basename_slug !== 'index' && $basename_slug !== '404') {
+                $title = ucfirst(str_replace('-', ' ', $basename_slug));
+                $pages_links .= "- [{$title}]({$llms_base_url}/{$slug}.html)\n";
             }
         }
     }
@@ -53,7 +56,7 @@ if (is_dir('posts')) {
 
             $slug = pathinfo($file, PATHINFO_FILENAME);
             $title = ucfirst(str_replace('-', ' ', $slug));
-            $posts_links .= "- [{$title}]({$llms_base_url}/blog/{$slug})\n";
+            $posts_links .= "- [{$title}]({$llms_base_url}/blog/{$slug}.html)\n";
         }
     }
 }
