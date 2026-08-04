@@ -24,8 +24,20 @@ export BUILD_VERSION=$(date +%Y%m%d%H%M)
 date +%s > dist_tmp/build-version.txt
 
 # Parse runtime execution parameters from config.ini
-IGNORE_FILES=$(grep -E '^ignore_files[[:space:]]*=' config.ini | cut -d'=' -f2 | tr -d '"')
-CSS_MODE=$(grep -E '^css_mode[[:space:]]*=' config.ini | cut -d'"' -f2)
+# Single source of truth: PHP (functions.php's parse_ini_file) parses
+# config.ini once and exports it as shell variables, instead of build.sh
+# independently grep/cut-ing the file (which could silently drift out of
+# sync with how PHP reads the same config, e.g. sections not respected).
+php generators/export_config.php > dist_tmp/config.env
+source dist_tmp/config.env
+
+IGNORE_FILES="$IGNORE_IGNORE_FILES"
+CSS_MODE="$ASSETS_CSS_MODE"
+JS_MODE="$ASSETS_JS_MODE"
+GEN_SITEMAP="$SYNDICATION_GENERATE_SITEMAP"
+GEN_RSS="$SYNDICATION_GENERATE_RSS"
+GEN_SEARCH="$FEATURES_GENERATE_SEARCH"
+BASE_URL="$SITE_BASE_URL"
 
 # Global compilation of external stylesheets
 if [ -f "style.css" ]; then
@@ -120,8 +132,6 @@ fi
 # ------------------------------------------------------------------------------
 # 2b. JavaScript Ingestion, Bundling & Compression Stage
 # ------------------------------------------------------------------------------
-JS_MODE=$(grep -E '^js_mode[[:space:]]*=' config.ini | cut -d'"' -f2)
-
 rm -f dist_tmp/temp_bundle.js dist_tmp/bundle.js
 
 for f in *.js; do [ -e "$f" ] && cat "$f" >> dist_tmp/temp_bundle.js; done
@@ -151,8 +161,6 @@ fi
 # 3. Core Compilation (PHP executed / MD parsed)
 # =========================================================
 if [ -d "pages" ]; then
-    PAGES_LINKS_LIST="" # Core Manifest: Initializing static pages crawler index
-
     find pages -type f \( -name "*.php" -o -name "*.md" \) | while read -r filepath; do
 
         filename_raw=$(basename "$filepath")
@@ -169,14 +177,11 @@ if [ -d "pages" ]; then
         mkdir -p "$(dirname "$output_html")"
         filename_slug="${relative_path%.*}"
 
+        # LLM INDEXING MODULE note: this loop's page listing is no longer
+        # accumulated here — generate_llms.php scans pages/ itself and is
+        # the single source of truth for llms.txt's page list.
         php generators/generate_page.php "$filepath" "$filename_slug" > "$output_html"
         echo "[PAGE]  Generated [ $extension -> HTML ] : $output_html"
-
-        # LLM INDEXING MODULE: Cataloging generic public static pages (bypassing index/404 indices)
-        if [ "$filename_slug" != "index" ] && [ "$filename_slug" != "404" ]; then
-            clean_page_title=$(echo "$filename_slug" | tr '-' ' ' | awk '{print toupper(substr($0,1,1)) substr($0,2)}')
-            PAGES_LINKS_LIST="${PAGES_LINKS_LIST}- [${clean_page_title}](${BASE_URL}/${filename_slug})\n"
-        fi
     done
 fi
 
@@ -185,7 +190,6 @@ fi
 # ------------------------------------------------------------------------------
 if [ -d "posts" ]; then
     mkdir -p dist_tmp/blog
-    POSTS_LINKS_LIST="" # Core Manifest: Initializing dynamic articles crawler index
 
     for filepath in posts/*.md; do
         [ -e "$filepath" ] || continue
@@ -198,10 +202,6 @@ if [ -d "posts" ]; then
         
         php generators/generate_post.php "$filepath" "$filename" > "dist_tmp/blog/${filename}.html"
         echo "[POST]  Generated : dist_tmp/blog/${filename}.html"
-
-        # LLM INDEXING MODULE: Compiling structured list records for syndicated articles
-        clean_title=$(echo "$filename" | tr '-' ' ' | awk '{print toupper(substr($0,1,1)) substr($0,2)}')
-        POSTS_LINKS_LIST="${POSTS_LINKS_LIST}- [${clean_title}](${BASE_URL}/blog/${filename})\n"
     done
 fi
 
@@ -214,9 +214,6 @@ php generators/generate_categories.php
 # 5 & 6. Condition-Based Search Index & Feed Manifest Synthesizers
 # ------------------------------------------------------------------------------
 echo "[FEED]  Analyzing optional core syndication modules..."
-
-GEN_SITEMAP=$(grep -E '^generate_sitemap[[:space:]]*=' config.ini | cut -d'=' -f2 | tr -d '[:space:]"' )
-GEN_RSS=$(grep -E '^generate_rss[[:space:]]*=' config.ini | cut -d'=' -f2 | tr -d '[:space:]"' )
 
 # Module A: Sitemap Manifest Construction Engine
 if [ "$GEN_SITEMAP" = "true" ]; then
@@ -233,7 +230,6 @@ else
 fi
 
 # Module C: Search Index Compilation Engine
-GEN_SEARCH=$(grep -E '^generate_search[[:space:]]*=' config.ini | cut -d'=' -f2 | tr -d '[:space:]"' )
 if [ "$GEN_SEARCH" = "true" ]; then
     php generators/generate_search.php
 else
@@ -244,6 +240,7 @@ fi
 # 6. Global Housekeeping Post-Build Routine
 # ------------------------------------------------------------------------------
 rm -f dist_tmp/temp_bundle.js
+rm -f dist_tmp/config.env
 rm -f style.min.css
 [ -f ".htaccess" ] && cp .htaccess dist_tmp/.htaccess
 

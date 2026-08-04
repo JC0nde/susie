@@ -1,17 +1,24 @@
 <?php
-// On charge les fonctions globales si nécessaire
-if (file_exists('functions.php')) {
-    require_once 'functions.php';
-}
+// On charge les fonctions globales (source unique de vérité pour $config,
+// déjà chargé via parse_ini_file dans functions.php — on évite de reparser
+// config.ini une troisième fois ici, ce qui avait fini par lire plusieurs
+// clés dans la mauvaise section).
+require_once __DIR__ . '/../functions.php';
 
-// Lecture sécurisée du fichier de configuration
-$config = parse_ini_file('config.ini', true);
 $site_title = $config['site']['title'] ?? 'Susie Blog';
-$site_desc = $config['site']['description'] ?? 'A minimalist static blog powered by Susie.';
-$base_url = rtrim($config['site']['base_url'] ?? 'https://example.com', '/');
-$linkedin = $config['site']['linkedin'] ?? '';
-$mastodon = $config['site']['mastodon'] ?? '';
-$ignore_files = explode(' ', $config['site']['ignore_files'] ?? '');
+$site_desc  = $config['site']['description'] ?? 'A minimalist static blog powered by Susie.';
+$llms_base_url = rtrim($config['site']['base_url'] ?? 'https://example.com', '/');
+
+// Ces trois clés vivent dans leurs propres sections du config.ini, pas
+// sous [site] : [ignore], [social] et [mastodon] respectivement.
+$ignore_files = array_filter(explode(' ', $config['ignore']['ignore_files'] ?? ''));
+$linkedin     = $config['social']['linkedin'] ?? '';
+
+$mastodon_id       = $config['mastodon']['id'] ?? '';
+$mastodon_instance = $config['mastodon']['instance'] ?? '';
+$mastodon_url      = ($mastodon_id !== '' && $mastodon_instance !== '')
+    ? "https://{$mastodon_instance}/@{$mastodon_id}"
+    : '';
 
 $pages_links = "";
 $posts_links = "";
@@ -30,7 +37,7 @@ if (is_dir('pages')) {
 
             if ($slug !== 'index' && $slug !== '404') {
                 $title = ucfirst(str_replace('-', ' ', $slug));
-                $pages_links .= "- [{$title}]({$base_url}/{$slug})\n";
+                $pages_links .= "- [{$title}]({$llms_base_url}/{$slug})\n";
             }
         }
     }
@@ -46,7 +53,7 @@ if (is_dir('posts')) {
 
             $slug = pathinfo($file, PATHINFO_FILENAME);
             $title = ucfirst(str_replace('-', ' ', $slug));
-            $posts_links .= "- [{$title}]({$base_url}/blog/{$slug})\n";
+            $posts_links .= "- [{$title}]({$llms_base_url}/blog/{$slug})\n";
         }
     }
 }
@@ -55,10 +62,10 @@ if (is_dir('posts')) {
 $output = "# {$site_title}\n\n";
 $output .= "> {$site_desc}\n\n";
 $output .= "## Information\n";
-$output .= "- **Main Website:** [" . parse_url($base_url, PHP_URL_HOST) . "]({$base_url})\n";
+$output .= "- **Main Website:** [" . parse_url($llms_base_url, PHP_URL_HOST) . "]({$llms_base_url})\n";
 
-if (!empty($linkedin)) $output .= "- **Professional Profile:** [LinkedIn]({$linkedin})\n";
-if (!empty($mastodon)) $output .= "- **Social Network:** [Mastodon]({$mastodon})\n";
+if (!empty($linkedin))     $output .= "- **Professional Profile:** [LinkedIn]({$linkedin})\n";
+if (!empty($mastodon_url)) $output .= "- **Social Network:** [Mastodon]({$mastodon_url})\n";
 
 if (!empty($pages_links)) {
     $output .= "\n## Pages\n" . trim($pages_links) . "\n";

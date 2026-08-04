@@ -19,3 +19,6 @@ Thumbs.db
 .idea/
 *.swp
 *~
+dist/
+dist_tmp/
+style.min.css
