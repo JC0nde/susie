@@ -28,7 +28,7 @@ date +%s > dist_tmp/build-version.txt
 # config.ini once and exports it as shell variables, instead of build.sh
 # independently grep/cut-ing the file (which could silently drift out of
 # sync with how PHP reads the same config, e.g. sections not respected).
-php generators/export_config.php > dist_tmp/config.env
+php $PHP_FLAGS generators/export_config.php > dist_tmp/config.env
 source dist_tmp/config.env
 
 IGNORE_FILES="$IGNORE_IGNORE_FILES"
@@ -39,9 +39,23 @@ GEN_RSS="$SYNDICATION_GENERATE_RSS"
 GEN_SEARCH="$FEATURES_GENERATE_SEARCH"
 BASE_URL="$SITE_BASE_URL"
 
+# ------------------------------------------------------------------------------
+# 1c. PHP OPcache Warm-Up
+# ------------------------------------------------------------------------------
+# Speeds up repeated builds by caching compiled PHP bytecode across build.sh
+# runs (the cache dir lives outside dist_tmp, which gets wiped every build).
+# Safe no-op if the opcache extension isn't available on this PHP install.
+OPCACHE_DIR="$(pwd)/.php-cache"
+mkdir -p "$OPCACHE_DIR"
+
+PHP_FLAGS=""
+if php -m 2>/dev/null | grep -qi '^opcache$'; then
+    PHP_FLAGS="-d opcache.enable_cli=1 -d opcache.file_cache=$OPCACHE_DIR -d opcache.validate_timestamps=1"
+fi
+
 # Global compilation of external stylesheets
 if [ -f "style.css" ]; then
-    php -r "
+    php $PHP_FLAGS -r "
         require 'functions.php';
         echo minify_css(file_get_contents('style.css'));
     " > style.min.css
@@ -140,7 +154,7 @@ if [ -d "js" ]; then cat js/*.js 2>/dev/null >> dist_tmp/temp_bundle.js; fi
 if [ -s "dist_tmp/temp_bundle.js" ]; then
     echo "[BUILD] Script Pipeline: Compiling JavaScript ($JS_MODE strategy)..."
     
-    php -r "
+    php $PHP_FLAGS -r "
         require 'functions.php';
         \$js = file_get_contents('dist_tmp/temp_bundle.js');
         \$minified = function_exists('minify_js') ? minify_js(\$js) : \$js;
@@ -161,54 +175,20 @@ fi
 # 3. Core Compilation (PHP executed / MD parsed)
 # =========================================================
 if [ -d "pages" ]; then
-    find pages -type f \( -name "*.php" -o -name "*.md" \) | while read -r filepath; do
-
-        filename_raw=$(basename "$filepath")
-        extension="${filename_raw##*.}"
-
-        # Skip ignored/excluded files
-        if echo "$IGNORE_FILES" | grep -qE "(^| )$filename_raw( |$)"; then
-            echo "[IGNORE] Ingestion Rule: Static page ignored -> $filename_raw"
-            continue
-        fi
-
-        relative_path="${filepath#pages/}"
-        output_html="dist_tmp/${relative_path%.*}.html"
-        mkdir -p "$(dirname "$output_html")"
-        filename_slug="${relative_path%.*}"
-
-        # LLM INDEXING MODULE note: this loop's page listing is no longer
-        # accumulated here — generate_llms.php scans pages/ itself and is
-        # the single source of truth for llms.txt's page list.
-        php generators/generate_page.php "$filepath" "$filename_slug" > "$output_html"
-        echo "[PAGE]  Generated [ $extension -> HTML ] : $output_html"
-    done
+    php $PHP_FLAGS generators/generate_page.php
 fi
 
 # ------------------------------------------------------------------------------
 # 4. Markdown Posts Assembly
 # ------------------------------------------------------------------------------
 if [ -d "posts" ]; then
-    mkdir -p dist_tmp/blog
-
-    for filepath in posts/*.md; do
-        [ -e "$filepath" ] || continue
-        filename_raw=$(basename "$filepath")
-        filename=$(basename "$filepath" .md)
-        if echo "$IGNORE_FILES" | grep -qE "(^| )$filename_raw( |$)"; then
-            echo "[IGNORE] Ingestion Rule: Markdown post ignored -> $filename_raw"
-            continue
-        fi
-        
-        php generators/generate_post.php "$filepath" "$filename" > "dist_tmp/blog/${filename}.html"
-        echo "[POST]  Generated : dist_tmp/blog/${filename}.html"
-    done
+    php $PHP_FLAGS generators/generate_post.php
 fi
 
 # ------------------------------------------------------------------------------
 # 4b. Category Listing Pages Generation
 # ------------------------------------------------------------------------------
-php generators/generate_categories.php
+php $PHP_FLAGS generators/generate_categories.php
 
 # ------------------------------------------------------------------------------
 # 5 & 6. Condition-Based Search Index & Feed Manifest Synthesizers
@@ -217,21 +197,21 @@ echo "[FEED]  Analyzing optional core syndication modules..."
 
 # Module A: Sitemap Manifest Construction Engine
 if [ "$GEN_SITEMAP" = "true" ]; then
-    php generators/generate_sitemap.php
+    php $PHP_FLAGS generators/generate_sitemap.php
 else
     echo "[SKIP]  Syndication Module: Sitemap indexing framework deactivated."
 fi
 
 # Module B: Universal RSS Feed Manifest Synthesizer
 if [ "$GEN_RSS" = "true" ]; then
-    php generators/generate_feed.php
+    php $PHP_FLAGS generators/generate_feed.php
 else
     echo "[SKIP]  Syndication Module: RSS transmission feed engine deactivated."
 fi
 
 # Module C: Search Index Compilation Engine
 if [ "$GEN_SEARCH" = "true" ]; then
-    php generators/generate_search.php
+    php $PHP_FLAGS generators/generate_search.php
 else
     echo "[SKIP]  Search Module: Indexing framework deactivated."
 fi
@@ -246,7 +226,7 @@ rm -f style.min.css
 
 # Module D: Universal LLMS Context Discovery Matrix Manifest
 if [ -f "generators/generate_llms.php" ]; then
-    php generators/generate_llms.php
+    php $PHP_FLAGS generators/generate_llms.php
 else
     echo "[SKIP]  LLM Module: Context discovery matrix framework missing."
 fi
