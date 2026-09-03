@@ -1,3 +1,14 @@
+<?php
+// 1. Calcul de l'URL canonique en tout début de fichier
+$slug = $current_slug ?? 'index';
+
+if ($slug === 'index' || $slug === '' || $slug === '/') {
+    $canonical_url = rtrim($base_url, '/') . '/';
+} else {
+    $clean_slug = (substr($slug, -5) === '.html') ? $slug : $slug . '.html';
+    $canonical_url = rtrim($base_url, '/') . '/' . ltrim($clean_slug, '/');
+}
+?>
 <!DOCTYPE html>
 <html lang="<?= $lang ?? ($config['site']['lang'] ?? 'en') ?>">
     <head>
@@ -6,13 +17,14 @@
 
         <title><?= htmlspecialchars($title ?? ($config['site']['title'] ?? "Susie Blog")) ?></title>
 
+        <link rel="canonical" href="<?= $canonical_url ?>">
         <link rel="icon" type="image/png" href="/favicon.png">
         <link rel="alternate" type="application/rss+xml" title="RSS Feed" href="<?= $base_url ?>/feed.xml" />
         <meta name="author" content="<?= htmlspecialchars($author ?? ($config['site']['author'] ?? 'Susie User')) ?>">
         <meta name="description" content="<?= htmlspecialchars($description ?? 'A minimalist static blog powered by Susie.') ?>">
         
         <meta property="og:type" content="website">
-        <meta property="og:url" content="<?= $base_url ?>/<?= htmlspecialchars($current_slug ?? 'index') ?>.html">
+        <meta property="og:url" content="<?= $canonical_url ?>">
         <meta property="og:title" content="<?= htmlspecialchars($title ?? ($config['site']['title'] ?? "Susie Blog")) ?>">
         <meta property="og:description" content="<?= htmlspecialchars($description ?? 'A minimalist static blog.') ?>">
         <meta property="og:image" content="<?= $base_url ?>/favicon.png">

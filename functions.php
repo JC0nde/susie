@@ -15,7 +15,7 @@ $site_title  = $config['site']['title'] ?? 'Minimalist Suckless Blog';
 $site_lang   = $config['site']['lang'] ?? 'en';
 
 // 2. State & Dependencies
-$current_slug = $current_slug ?? ($filename_slug ?? 'index');
+$current_slug = isset($current_slug) ? $current_slug : (isset($filename_slug) ? $filename_slug : 'index');
 
 if (file_exists(__DIR__ . '/Parsedown.php')) {
     require_once __DIR__ . '/Parsedown.php';
