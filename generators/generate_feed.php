@@ -9,7 +9,9 @@
 require __DIR__ . '/../functions.php';
 
 if (function_exists('get_blog_posts')) {
-    global $site_lang, $site_title;
+    global $site_lang, $site_title, $config, $base_url;
+
+    $site_description = $config['site']['description'] ?? '';
 
     $posts = get_blog_posts();
     $rss = '<?xml version="1.0" encoding="UTF-8"?>' . PHP_EOL;
@@ -17,7 +19,7 @@ if (function_exists('get_blog_posts')) {
     $rss .= '<channel>' . PHP_EOL;
     $rss .= '  <title>' . htmlspecialchars($site_title) . '</title>' . PHP_EOL;
     $rss .= '  <link>' . $base_url . '</link>' . PHP_EOL;
-    $rss .= '  <description>A minimalist open-source web space powered by Susie.</description>' . PHP_EOL;
+    $rss .= '  <description>' . htmlspecialchars($site_description) . '</description>' . PHP_EOL;
     $rss .= '  <language>' . $site_lang . '</language>' . PHP_EOL;
     $rss .= '  <atom:link href="' . $base_url . '/feed.xml" rel="self" type="application/rss+xml" />' . PHP_EOL;
 
@@ -35,7 +37,10 @@ if (function_exists('get_blog_posts')) {
 
         // Convert the Markdown into pure HTML nodes without any tracking or layout templates
         $article_content = trim($parsedown->text($clean_markdown));
-        
+
+        // Empêche une séquence "]]>" dans l'article de fermer le CDATA
+        $article_content = str_replace(']]>', ']]]]><![CDATA[>', $article_content);
+
         $date_timestamp = strtotime($post['date']);
         $pub_date = $date_timestamp ? date('D, d M Y H:i:s O', $date_timestamp) : date('D, d M Y H:i:s O');
 
@@ -51,7 +56,7 @@ if (function_exists('get_blog_posts')) {
 
     $rss .= '</channel>' . PHP_EOL;
     $rss .= '</rss>' . PHP_EOL;
-    
+
     file_put_contents('dist_tmp/feed.xml', $rss);
     echo "[BUILD] Syndication Module: feed.xml generated." . PHP_EOL;
 }

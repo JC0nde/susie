@@ -47,17 +47,18 @@ if (is_dir('pages')) {
 }
 
 // 2. Scan des articles du blog
-if (is_dir('posts')) {
-    $files = glob('posts/*.md');
-    if ($files) {
-        foreach ($files as $file) {
-            $filename_raw = basename($file);
-            if (in_array($filename_raw, $ignore_files)) continue;
+// On réutilise get_blog_posts() (comme le flux RSS) pour avoir les vrais
+// titres, triés du plus récent au plus ancien.
+if (function_exists('get_blog_posts')) {
+    $posts = get_blog_posts();
+    usort($posts, fn($a, $b) => strtotime($b['date'] ?? '') <=> strtotime($a['date'] ?? ''));
 
-            $slug = pathinfo($file, PATHINFO_FILENAME);
-            $title = ucfirst(str_replace('-', ' ', $slug));
-            $posts_links .= "- [{$title}]({$llms_base_url}/blog/{$slug}.html)\n";
-        }
+    foreach ($posts as $post) {
+        if (in_array($post['slug'] . '.md', $ignore_files)) continue;
+
+        // Les crochets dans un titre casseraient la syntaxe du lien Markdown
+        $title = str_replace(['[', ']'], ['(', ')'], $post['title']);
+        $posts_links .= "- [{$title}]({$llms_base_url}/blog/{$post['slug']}.html)\n";
     }
 }
 
