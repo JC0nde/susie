@@ -16,51 +16,60 @@ if (!is_dir($pages_root)) {
     exit(0);
 }
 
-$ignore_files = array_filter(explode(' ', $config['ignore']['ignore_files'] ?? ''));
+$pages_root_norm     = rtrim(str_replace('\\', '/', realpath($pages_root) ?: $pages_root), '/');
 $default_description = $config['site']['description'] ?? 'A minimalist static page powered by Susie.';
+$layout              = __DIR__ . '/../layouts/main.php';
 
-$parsedown = new Parsedown();
-$layout = __DIR__ . '/../layouts/main.php';
-
-$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($pages_root));
+$files = new RecursiveIteratorIterator(
+    new RecursiveDirectoryIterator($pages_root, FilesystemIterator::SKIP_DOTS)
+);
 
 foreach ($files as $file) {
     if (!$file->isFile()) continue;
     $extension = strtolower($file->getExtension());
-    if (!in_array($extension, ['php', 'md'])) continue;
+    if (!in_array($extension, ['php', 'md'], true)) continue;
 
     $filename_raw = $file->getBasename();
-    if (in_array($filename_raw, $ignore_files)) {
+    if (susie_is_ignored($filename_raw)) {
         echo "[IGNORE] Ingestion Rule: Static page ignored -> {$filename_raw}" . PHP_EOL;
         continue;
     }
 
-    $relative_path = str_replace($pages_root . '/', '', $file->getPathname());
+    $filepath      = $file->getPathname();
+    $file_norm     = str_replace('\\', '/', realpath($filepath) ?: $filepath);
+    $relative_path = ltrim(substr($file_norm, strlen($pages_root_norm)), '/');
     $filename_slug = preg_replace('/\.(php|md)$/i', '', $relative_path);
-    $filepath = $file->getPathname();
 
     // Reset every variable a page is allowed to override, on every
     // iteration. Now that all pages share one PHP process instead of one
     // process per file, this reset is what keeps a raw PHP page's globals
     // from leaking into the next page's render.
+    unset($date, $post_header_html, $navigation_html);
     $current_slug = $filename_slug;
-    $title       = $site_title;
-    $description = $default_description;
-    $lang        = $site_lang;
-    $author      = $site_author;
-    $noindex     = false;
+    $title        = $site_title;
+    $seo_title    = null;
+    $image        = null;
+    $description  = $default_description;
+    $lang         = $site_lang;
+    $author       = $site_author;
+    $noindex      = false;
 
     if ($extension === 'md') {
         $parsed = parse_front_matter($filepath);
-        $meta = $parsed['meta'];
-        $content_raw = apply_responsive_images($parsed['markdown']);
+        $meta   = $parsed['meta'];
+        if (susie_is_draft($meta)) {
+            echo "[IGNORE] Brouillon (draft) : {$filename_raw}" . PHP_EOL;
+            continue;
+        }
 
-        if (isset($meta['title'])) $title = $meta['title'];
+        if (isset($meta['title']))       $title       = $meta['title'];
+        if (isset($meta['seo_title']))   $seo_title   = $meta['seo_title'];
+        if (isset($meta['image']))       $image       = $meta['image'];
         if (isset($meta['description'])) $description = $meta['description'];
-        if (isset($meta['lang'])) $lang = $meta['lang'];
-        if (isset($meta['author'])) $author = $meta['author'];
+        if (isset($meta['lang']))        $lang        = $meta['lang'];
+        if (isset($meta['author']))      $author      = $meta['author'];
 
-        $content = $parsedown->text($content_raw);
+        $content = susie_render_markdown($parsed['markdown']);
     } else {
         // STRATEGY B: native PHP pages still share scope with this loop, so
         // they can override $title/$description/$lang/$author/$noindex
@@ -73,7 +82,7 @@ foreach ($files as $file) {
     }
 
     $output_html = __DIR__ . "/../dist_tmp/{$filename_slug}.html";
-    @mkdir(dirname($output_html), 0777, true);
+    @mkdir(dirname($output_html), 0755, true);
 
     if (file_exists($layout)) {
         ob_start();

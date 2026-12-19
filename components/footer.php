@@ -16,17 +16,19 @@ $_linkedin_url = $config['social']['linkedin'] ?? '';
 <footer class="site-footer">
     <div class="footer-container">
         <nav class="main-nav">
-            <ul style="list-style: none; margin: 0; padding: 0; display: flex; gap: 15px;">
-                <li><a href="/projets.html" style="text-decoration: none;">projets</a></li>
+            <ul>
+                <li><a href="/"><?= htmlspecialchars(t('nav.home')) ?></a></li>
+                <li><a href="/<?= htmlspecialchars(susie_about_slug()) ?>.html"><?= htmlspecialchars(t('nav.about')) ?></a></li>
             </ul>
         </nav> 
-        
+    </div>
+       <div> 
         <div class="footer-links">
-            <a href="/feed.xml" rel="alternate" type="application/rss+xml" title="RSS Feed">RSS</a>
+            <a href="/feed.xml" rel="alternate" type="application/rss+xml" title="RSS"><?= htmlspecialchars(t('footer.rss')) ?></a>
             
             <?php if (!empty($_masto_id)): ?>
                 <span class="separator" style="color: var(--muted-color); padding: 0 10px;">•</span>
-                <a rel="me" target="_blank" href="https://<?= $_masto_instance ?>/@<?= ltrim($_masto_id, '@') ?>">Mastodon</a>
+                <a rel="me noopener noreferrer" target="_blank" href="https://<?= htmlspecialchars($_masto_instance) ?>/@<?= htmlspecialchars(ltrim($_masto_id, '@')) ?>">Mastodon</a>
             <?php endif; ?>
             
             <?php if (!empty($_linkedin_url)): ?>
@@ -36,7 +38,7 @@ $_linkedin_url = $config['social']['linkedin'] ?? '';
             
             <span class="separator" style="color: var(--muted-color); padding: 0 10px;">•</span>
             <?php 
-            $email_text = "Email";
+            $email_text = t('footer.email');
             include __DIR__ . '/email_link.php'; 
             ?>
         </div>
@@ -49,6 +51,12 @@ $_linkedin_url = $config['social']['linkedin'] ?? '';
     ?>
 
     <div class="footer-note">
-        <small>Proudly powered by <a href="https://github.com/JC0nde/susie" target="_blank" rel="noopener" style="color: inherit; text-decoration: underline;">Susie</a> (HTML/PHP <?= phpversion(); ?>) on Linux.</small>
+        <?php /* Les %%...%% sont remplacés par build.sh, une fois le temps et le poids connus. */ ?>
+        <small><?= t('footer.generated', [
+            'os'    => PHP_OS_FAMILY === 'Darwin' ? 'macOS' : PHP_OS_FAMILY,
+            'time'  => '%%SUSIE_TIME%%',
+            'size'  => '%%SUSIE_SIZE%%',
+            'susie' => '<a href="https://github.com/JC0nde/susie" target="_blank" rel="noopener">Susie</a>',
+        ]) ?></small>
     </div>
 </footer>

@@ -1,18 +1,13 @@
 <?php
-// On charge les fonctions globales (source unique de vérité pour $config,
-// déjà chargé via parse_ini_file dans functions.php — on évite de reparser
-// config.ini une troisième fois ici, ce qui avait fini par lire plusieurs
-// clés dans la mauvaise section).
+// Source unique de vérité pour $config et les helpers : functions.php.
 require_once __DIR__ . '/../functions.php';
 
-$site_title = $config['site']['title'] ?? 'Susie Blog';
-$site_desc  = $config['site']['description'] ?? 'A minimalist static blog powered by Susie.';
-$llms_base_url = rtrim($config['site']['base_url'] ?? 'https://example.com', '/');
+$site_title     = $config['site']['title'] ?? 'Susie Blog';
+$site_desc      = $config['site']['description'] ?? 'A minimalist static blog powered by Susie.';
+$llms_base_url  = rtrim($config['site']['base_url'] ?? 'https://example.com', '/');
 
-// Ces trois clés vivent dans leurs propres sections du config.ini, pas
-// sous [site] : [ignore], [social] et [mastodon] respectivement.
-$ignore_files = array_filter(explode(' ', $config['ignore']['ignore_files'] ?? ''));
-$linkedin     = $config['social']['linkedin'] ?? '';
+// Clés issues de leurs sections dédiées dans config.ini
+$linkedin = $config['social']['linkedin'] ?? '';
 
 $mastodon_id       = $config['mastodon']['id'] ?? '';
 $mastodon_instance = $config['mastodon']['instance'] ?? '';
@@ -20,65 +15,73 @@ $mastodon_url      = ($mastodon_id !== '' && $mastodon_instance !== '')
     ? "https://{$mastodon_instance}/@{$mastodon_id}"
     : '';
 
-$pages_links = "";
-$posts_links = "";
+$pages_links = '';
+$posts_links = '';
 
 // 1. Scan des pages statiques
-if (is_dir('pages')) {
-    $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator('pages'));
-    foreach ($files as $file) {
-        if ($file->isFile() && in_array($file->getExtension(), ['php', 'md'])) {
-            $filename_raw = $file->getBasename();
-            if (in_array($filename_raw, $ignore_files)) continue;
+$pages_dir = __DIR__ . '/../pages';
+if (is_dir($pages_dir)) {
+    $pages_root_norm = rtrim(str_replace('\\', '/', realpath($pages_dir) ?: $pages_dir), '/');
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($pages_dir, FilesystemIterator::SKIP_DOTS)
+    );
 
-            // Slug relatif complet, sous-dossiers compris (ex: projets/susie).
-            // PATHINFO_FILENAME seul aurait jeté le sous-dossier et renvoyé
-            // juste "susie" pour pages/projets/susie.md.
-            $relative_path = str_replace('pages/', '', $file->getPathname());
-            $slug = preg_replace('/\.(php|md)$/i', '', $relative_path);
-            $basename_slug = pathinfo($slug, PATHINFO_BASENAME);
+    foreach ($iterator as $file) {
+        if (!$file->isFile()) continue;
+        $ext = strtolower($file->getExtension());
+        if (!in_array($ext, ['php', 'md'], true)) continue;
 
-            if ($basename_slug !== 'index' && $basename_slug !== '404') {
-                $title = ucfirst(str_replace('-', ' ', $basename_slug));
-                $pages_links .= "- [{$title}]({$llms_base_url}/{$slug}.html)\n";
+        $filename_raw = $file->getBasename();
+        if (susie_is_ignored($filename_raw)) continue;
+
+        $meta = [];
+        if ($ext === 'md') {
+            $parsed = parse_front_matter($file->getPathname());
+            $meta   = $parsed['meta'];
+            if (susie_is_draft($meta)) continue;
+        }
+
+        $file_norm = str_replace('\\', '/', realpath($file->getPathname()) ?: $file->getPathname());
+        $relative_path = ltrim(substr($file_norm, strlen($pages_root_norm)), '/');
+        $slug = preg_replace('/\.(php|md)$/i', '', $relative_path);
+        $basename_slug = pathinfo($slug, PATHINFO_BASENAME);
+
+        if ($basename_slug !== 'index' && $basename_slug !== '404') {
+            $raw_title = trim((string) ($meta['title'] ?? ''));
+            if ($raw_title === '') {
+                $raw_title = ucfirst(str_replace('-', ' ', $basename_slug));
             }
+            $title = str_replace(['[', ']'], ['(', ')'], $raw_title);
+            $pages_links .= "- [{$title}]({$llms_base_url}/{$slug}.html)\n";
         }
     }
 }
 
-// 2. Scan des articles du blog
-// On réutilise get_blog_posts() (comme le flux RSS) pour avoir les vrais
-// titres, triés du plus récent au plus ancien.
+// 2. Scan des articles du blog (déjà triés et filtrés via get_blog_posts())
 if (function_exists('get_blog_posts')) {
-    $posts = get_blog_posts();
-    usort($posts, fn($a, $b) => strtotime($b['date'] ?? '') <=> strtotime($a['date'] ?? ''));
-
-    foreach ($posts as $post) {
-        if (in_array($post['slug'] . '.md', $ignore_files)) continue;
-
-        // Les crochets dans un titre casseraient la syntaxe du lien Markdown
-        $title = str_replace(['[', ']'], ['(', ')'], $post['title']);
+    foreach (get_blog_posts() as $post) {
+        $title = str_replace(['[', ']'], ['(', ')'], (string) ($post['title'] ?? $post['slug']));
         $posts_links .= "- [{$title}]({$llms_base_url}/blog/{$post['slug']}.html)\n";
     }
 }
 
 // 3. Assemblage du rendu Markdown final
+$host   = parse_url($llms_base_url, PHP_URL_HOST) ?: $llms_base_url;
 $output = "# {$site_title}\n\n";
 $output .= "> {$site_desc}\n\n";
 $output .= "## Information\n";
-$output .= "- **Main Website:** [" . parse_url($llms_base_url, PHP_URL_HOST) . "]({$llms_base_url})\n";
+$output .= "- **Main Website:** [{$host}]({$llms_base_url})\n";
 
 if (!empty($linkedin))     $output .= "- **Professional Profile:** [LinkedIn]({$linkedin})\n";
 if (!empty($mastodon_url)) $output .= "- **Social Network:** [Mastodon]({$mastodon_url})\n";
 
-if (!empty($pages_links)) {
+if ($pages_links !== '') {
     $output .= "\n## Pages\n" . trim($pages_links) . "\n";
 }
 
-if (!empty($posts_links)) {
+if ($posts_links !== '') {
     $output .= "\n## Recent Articles\n" . trim($posts_links) . "\n";
 }
 
-// Écriture directe dans le répertoire temporaire de staging
-file_put_contents('dist_tmp/llms.txt', $output);
+file_put_contents(__DIR__ . '/../dist_tmp/llms.txt', $output);
 echo "[LLM]   Automated Syndication: Dynamic llms.txt context index generated via PHP.\n";

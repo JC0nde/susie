@@ -1,55 +1,67 @@
+# ------------------------------------------------------------------------------
+# URLS PROPRES, ROUTAGE & NETTOYAGE
+# ------------------------------------------------------------------------------
+Options -Indexes
+DirectoryIndex index.html
 ErrorDocument 404 /404.html
 
-# ------------------------------------------------------------------------------
-# CLEAN URLS, ROUTING & CLEANUP
-# ------------------------------------------------------------------------------
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteBase /
 
-    # FORCING HTTPS (Optional)
-    # Uncomment the two lines below if you want to force HTTPS redirection
-    RewriteCond %{HTTPS} off
+    # 1. FORCER LE HTTPS (y compris derrière un reverse proxy / load balancer)
+    RewriteCond %{HTTPS} off [OR]
+    RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
     RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 
-    # Force redirection from index.html to the root /
+    # 2. Redirection absolue et prioritaire de /blog ou /blog/ vers l'accueil
+    RewriteRule ^blog/?$ / [R=301,L]
+
+    # 3. Forcer la redirection de index.html vers la racine /
     RewriteCond %{THE_REQUEST} ^[A-Z]{3,9}\ /index\.html\ HTTP/
     RewriteRule ^index\.html$ / [R=301,L]
 
-    # Route nonexistent URLs to the 404 page
-    RewriteCond %{REQUEST_URI} !^/404\.html$
-    RewriteCond %{REQUEST_FILENAME} !-f
-    RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteRule ^(.*)$ /404.html [R=301,L]
-
-    # Explicitly set the default directory index
-    DirectoryIndex index.html
+    # 4. Rediriger l'accès direct à /404.html vers l'accueil
+    RewriteCond %{THE_REQUEST} \s/+404\.html[\s?] [NC]
+    RewriteRule ^404\.html$ / [R=301,L]
 </IfModule>
 
 # ------------------------------------------------------------------------------
-# OPTIMIZATIONS & CACHE
+# OPTIMISATIONS & CACHE
 # ------------------------------------------------------------------------------
 <IfModule mod_expires.c>
     ExpiresActive On
-    ExpiresByType image/webp "access plus 1 year"
+    # Le HTML est revérifié à chaque visite : une mise à jour se voit tout de suite
+    ExpiresByType text/html "access plus 0 seconds"
+    # 1 mois et pas 1 an : une image remplacée sous le même nom finit par arriver
+    ExpiresByType image/webp "access plus 1 month"
+    ExpiresByType image/svg+xml "access plus 1 month"
     ExpiresByType text/css "access plus 1 month"
     ExpiresByType application/javascript "access plus 1 month"
+    ExpiresByType text/javascript "access plus 1 month"
 </IfModule>
 
 <IfModule mod_deflate.c>
-    AddOutputFilterByType DEFLATE text/html text/css application/javascript application/xml
+    AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml
+    AddOutputFilterByType DEFLATE text/javascript application/javascript application/json
+    AddOutputFilterByType DEFLATE application/xml application/rss+xml image/svg+xml
 </IfModule>
 
 # ------------------------------------------------------------------------------
-# SECURITY HEADERS
+# SÉCURITÉ
 # ------------------------------------------------------------------------------
 <IfModule mod_headers.c>
     Header always set X-Content-Type-Options "nosniff"
     Header always set X-Frame-Options "SAMEORIGIN"
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    # Le navigateur n'utilise plus que HTTPS pour ce domaine pendant 1 an
+    Header always set Strict-Transport-Security "max-age=31536000"
+    # Liste de ce que les pages ont le droit de charger. Si une vidéo ou un
+    # script externe n'apparaît plus, c'est ici qu'il faut l'autoriser.
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self' https://mastodon.social; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
 </IfModule>
 
-# Block public access to engine configuration and sensitive core files
+# Bloquer l'accès aux fichiers sensibles du moteur de Susie
 <FilesMatch "\.(sh|ini|md)$">
     Require all denied
 </FilesMatch>

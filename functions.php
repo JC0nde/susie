@@ -13,6 +13,43 @@ $base_url   = $config['site']['base_url'] ?? 'http://localhost:8000';
 $site_author = $config['site']['author'] ?? 'Susie User';
 $site_title  = $config['site']['title'] ?? 'Minimalist Suckless Blog';
 $site_lang   = $config['site']['lang'] ?? 'en';
+// Timezone: set `timezone = "Europe/Zurich"` in [site]; defaults to UTC.
+date_default_timezone_set($config['site']['timezone'] ?? 'UTC');
+
+/**
+ * Translation helper. Strings live in lang/<code>.php (code = first two letters
+ * of `lang` in config.ini); missing keys fall back to lang/en.php.
+ * %name% placeholders are replaced from $vars (values are inserted as-is,
+ * escape them in the caller when they go into HTML).
+ *
+ * @return string|array
+ */
+function t(string $key, array $vars = []) {
+    static $strings = null;
+    if ($strings === null) {
+        global $site_lang;
+        $code = strtolower(substr((string) $site_lang, 0, 2));
+        $strings = (is_file(__DIR__ . '/lang/en.php') ? require __DIR__ . '/lang/en.php' : []);
+        if ($code !== 'en' && preg_match('/^[a-z]{2}$/', $code) && is_file(__DIR__ . "/lang/$code.php")) {
+            $strings = array_replace($strings, require __DIR__ . "/lang/$code.php");
+        }
+    }
+    $value = $strings[$key] ?? $key;
+    if (!is_string($value)) return $value;
+    foreach ($vars as $k => $v) {
+        $value = str_replace('%' . $k . '%', (string) $v, $value);
+    }
+    return $value;
+}
+
+/** Slug of the "about" page (lang string, overridable with about_slug in [site]). */
+function susie_about_slug(): string {
+    global $config;
+    return (string) ($config['site']['about_slug'] ?? t('about_slug'));
+}
+
+require_once __DIR__ . '/minify.php';
+require_once __DIR__ . '/images.php';
 
 // 2. State & Dependencies
 $current_slug = isset($current_slug) ? $current_slug : (isset($filename_slug) ? $filename_slug : 'index');
@@ -22,27 +59,115 @@ if (file_exists(__DIR__ . '/Parsedown.php')) {
 }
 
 /**
- * Filter: Transforms MD images into responsive HTML5 <picture> tags for WebP,
- * or simple <img> tags for unconvertible assets (gif, svg, etc.).
+ * Renders Markdown with responsive images using a shared Parsedown instance.
+ */
+function susie_render_markdown($markdown) {
+    static $parsedown = null;
+    if ($parsedown === null) {
+        $parsedown = new Parsedown();
+    }
+    return $parsedown->text(apply_responsive_images($markdown));
+}
+
+/**
+ * Formats a date for display in the language set in config.ini
+ * (e.g. "Monday 30 November 2026", with the time when the front matter gives one).
+ * Returns ['iso' => machine-readable date, 'label' => localised text].
+ */
+function susie_format_date($date_str) {
+    $ts = strtotime($date_str ?? '');
+    if (!$ts) {
+        return [
+            'iso'   => htmlspecialchars($date_str ?? '', ENT_QUOTES, 'UTF-8'),
+            'label' => $date_str ?? ''
+        ];
+    }
+
+    $formatted = false;
+    if (class_exists('IntlDateFormatter')) {
+        $fmt = new IntlDateFormatter(t('date.php_locale'), IntlDateFormatter::NONE, IntlDateFormatter::NONE, null, null, t('date.pattern'));
+        if ($fmt) {
+            $formatted = $fmt->format($ts);
+        }
+    }
+
+    if ($formatted === false) {
+        $days   = t('date.days');
+        $months = t('date.months');
+        $formatted = $days[(int)date('w', $ts)] . ' ' . (int)date('j', $ts) . ' ' . $months[(int)date('n', $ts)] . ' ' . date('Y', $ts);
+    }
+
+    if (t('date.first')) {
+        $formatted = str_replace(' 1 ', ' 1er ', $formatted); // "1er janvier"
+    }
+    if (preg_match('/\d{1,2}:\d{2}/', (string)$date_str)) {
+        $formatted .= ' ' . t('post.at') . ' ' . date('H:i', $ts);
+    }
+
+    return [
+        'iso'   => date('c', $ts),
+        'label' => $formatted
+    ];
+}
+
+/**
+ * Résout le répertoire d'images compilées actif (staging pendant le build,
+ * sinon sortie courante).
+ */
+function susie_images_dir() {
+    foreach (['dist_tmp/images/', 'dist_dev/images/', 'dist/images/'] as $rel) {
+        $dir = __DIR__ . '/' . $rel;
+        if (is_dir($dir)) {
+            return $dir;
+        }
+    }
+    return __DIR__ . '/dist_tmp/images/';
+}
+
+/**
+ * Filter: Transforms MD images into responsive HTML5 <picture> tags (WebP),
+ * or simple <img> tags for assets that are not converted (gif, svg, etc.).
+ * Les fichiers réellement produits par build.sh décident du résultat : sans
+ * WebP (ni cwebp ni GD capable), l'image redimensionnée garde son format.
  */
 function apply_responsive_images($markdown_content) {
     $pattern = '/\!\[(.*?)\]\(images\/([^)]+?)(?:\.([a-zA-Z0-9]+))?\)/i';
+    $dir = susie_images_dir();
 
-    return preg_replace_callback($pattern, function($matches) {
-        $alt       = $matches[1];
+    return preg_replace_callback($pattern, function($matches) use ($dir) {
+        $alt       = htmlspecialchars($matches[1], ENT_QUOTES | ENT_XML1, 'UTF-8');
         $basename  = $matches[2];
         $extension = isset($matches[3]) && $matches[3] !== '' ? strtolower($matches[3]) : '';
 
         $convertible = ['jpg', 'jpeg', 'png'];
 
-        if ($extension === '' || in_array($extension, $convertible)) {
-            return '<picture>
-        <source media="(max-width: 600px)" srcset="/images/' . $basename . '-mobile.webp" type="image/webp">
-        <img src="/images/' . $basename . '.webp" alt="' . $alt . '" loading="lazy">
-    </picture>';
+        if ($extension !== '' && !in_array($extension, $convertible, true)) {
+            return '<img src="/images/' . $basename . '.' . $extension . '" alt="' . $alt . '" loading="lazy">';
         }
 
-        return '<img src="/images/' . $basename . '.' . $extension . '" alt="' . $alt . '" loading="lazy">';
+        // Format réellement disponible dans le répertoire d'images
+        $ext = 'webp';
+        if (!is_file($dir . $basename . '.webp')) {
+            $ext = null;
+            foreach (['jpg', 'jpeg', 'png'] as $try) {
+                if (is_file($dir . $basename . '.' . $try)) {
+                    $ext = $try;
+                    break;
+                }
+            }
+            if ($ext === null) {
+                $ext = 'webp';
+            }
+        }
+        $mime = $ext === 'webp' ? 'image/webp' : ($ext === 'png' ? 'image/png' : 'image/jpeg');
+        $img  = '<img src="/images/' . $basename . '.' . $ext . '" alt="' . $alt . '" loading="lazy">';
+
+        $mobile_src = $dir . $basename . '-mobile.' . $ext;
+        if (!is_file($mobile_src)) {
+            return $img;
+        }
+
+        return '<picture><source media="(max-width: 600px)" srcset="/images/' . $basename . '-mobile.' . $ext . '" type="' . $mime . '">' . $img . '</picture>';
     }, $markdown_content);
 }
 
@@ -51,8 +176,11 @@ function apply_responsive_images($markdown_content) {
  */
 function parse_front_matter($file_path) {
     $content = file_get_contents($file_path);
-    $parts   = preg_split('/^---[\s]*$/m', $content);
-    
+    // Un BOM invisible empêcherait de reconnaître le premier "---"
+    $content = preg_replace('/\A\xEF\xBB\xBF/', '', $content);
+    // Limit of 3: any later "---" stays part of the article body
+    $parts   = preg_split('/^---[\s]*$/m', $content, 3);
+
     $meta     = [];
     $markdown = $content;
 
@@ -74,35 +202,78 @@ function parse_front_matter($file_path) {
 }
 
 /**
+ * Brouillon : "draft: true" dans le front matter. Par prudence, seules les
+ * valeurs false, no, non et 0 publient : une faute de frappe ne publie rien.
+ */
+function susie_is_draft($meta) {
+    if (getenv('DEV_MODE') === '1') return false; // dev.sh affiche les brouillons
+    $meta = array_change_key_case($meta);
+    if (!isset($meta['draft'])) return false;
+    return !in_array(strtolower(trim($meta['draft'], " \t\"'")), ['false', 'no', 'non', '0'], true);
+}
+
+/**
+ * Excerpt: everything before <!--more-->, otherwise the first blocks.
+ */
+function susie_excerpt($markdown, $max_blocks = 2) {
+    $markdown = str_replace("\r\n", "\n", $markdown);
+
+    // Manual cut
+    if (strpos($markdown, '<!--more-->') !== false) {
+        return trim(explode('<!--more-->', $markdown, 2)[0]);
+    }
+
+    // Drop a leading H1, if any
+    $markdown = preg_replace('/\A\s*#[ \t]+.*\n?/', '', $markdown);
+
+    $excerpt = [];
+    $count   = 0;
+    foreach (preg_split('/\n\s*\n/', trim($markdown)) as $block) {
+        $excerpt[] = $block;
+        // A heading on its own does not count
+        if (!preg_match('/\A#{1,6}\s.*\z/', $block)) $count++;
+        if ($count >= $max_blocks) break;
+    }
+    $result = implode("\n\n", $excerpt);
+
+    // Close a code fence cut halfway
+    if (substr_count($result, '```') % 2 !== 0) $result .= "\n```";
+
+    return $result;
+}
+
+/**
  * Scans the posts directory and extracts compiled metadata collections.
  */
 function get_blog_posts() {
     global $site_author, $site_lang;
+    static $cache = null; // le footer appelle cette fonction sur chaque page
+    if ($cache !== null) return $cache;
+
     $posts = [];
     $dir   = __DIR__ . '/posts';
-    
+
     if (!is_dir($dir)) return $posts;
 
-    $files = glob($dir . '/*.md');
-    foreach ($files as $file) {
-        $filename = basename($file, '.md');
-        
-        $parsed          = parse_front_matter($file);
-        $meta            = $parsed['meta'];
-        $clean_markdown  = $parsed['markdown'];
-        
-        // Generate automatic plain-text fallback excerpt
-        $lines         = explode("\n", $clean_markdown);
-        $excerpt_lines = [];
-        foreach ($lines as $line) {
-            $line = trim($line);
-            if (!empty($line) && strpos($line, '#') !== 0) {
-                $excerpt_lines[] = $line;
-            }
-            if (count($excerpt_lines) >= 2) break;
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS)
+    );
+
+    foreach ($iterator as $fileInfo) {
+        if (!$fileInfo->isFile() || strtolower($fileInfo->getExtension()) !== 'md') {
+            continue;
         }
-        
+        $file = $fileInfo->getPathname();
+        if (susie_is_ignored(basename($file))) continue;
+        $filename = basename($file, '.md');
+
+        $parsed         = parse_front_matter($file);
+        $meta           = $parsed['meta'];
+        $clean_markdown = $parsed['markdown'];
+        if (susie_is_draft($meta)) continue;
+
         $date = $meta['date'] ?? date('Y-m-d');
+        $raw_category = trim($meta['category'] ?? '');
 
         $posts[] = [
             'slug'             => $filename,
@@ -110,58 +281,19 @@ function get_blog_posts() {
             'date'             => $date,
             'lang'             => $meta['lang'] ?? $site_lang,
             'description'      => $meta['description'] ?? 'A minimalist post.',
-            'author'           => $meta['author'] ?? $site_author, 
-            'category'         => $meta['category'] ?? 'General',
-            'excerpt_markdown' => implode("\n\n", $excerpt_lines),
+            'author'           => $meta['author'] ?? $site_author,
+            'category'         => $raw_category !== '' ? $raw_category : t('post.default_category'),
+            'excerpt_markdown' => susie_excerpt($clean_markdown),
             'content_markdown' => $clean_markdown
         ];
     }
-    
+
     // Reverse chronological sorting via timestamp
     usort($posts, function($a, $b) {
         return strtotime($b['date']) <=> strtotime($a['date']);
     });
 
-    return $posts;
-}
-
-/**
- * Minifies JavaScript strings natively.
- */
-function minify_js($js) {
-    $js = preg_replace('!/\*[^*]*\*+([^/*][^*]*\*+)*/!', '', $js);
-    $js = preg_replace('/(?<!:)\/\/(?![^\n]*[\'"]).*$/m', '', $js);
-    $js = preg_replace('/\s*([\{\}\(\)\=\+\-\*\/,;:])\s*/', '$1', $js);
-    return trim(preg_replace('/\s+/', ' ', $js));
-}
-
-/**
- * Minifies HTML outputs while strictly preserving <pre> and <code> tag formatting integrity.
- */
-function minify_html($html) {
-    preg_match_all('/<(pre|code)[^>]*>.*?<\/\\1>/ss', $html, $matches);
-    $placeholders = [];
-    
-    foreach ($matches[0] as $i => $match) {
-        $placeholder               = "___SUSTAIN_CODE_BLOCK_" . $i . "___";
-        $placeholders[$placeholder] = $match;
-        $html                      = str_replace($match, $placeholder, $html);
-    }
-
-    $search = [
-        '//ms',       // Remove standard HTML comments
-        '/\s+/u',     // Collapse multi-spaces and newlines
-    ];
-
-    $replace = ['', ' '];
-    $html    = preg_replace($search, $replace, $html);
-    $html    = preg_replace('/>\s+</', '><', $html);
-
-    if (!empty($placeholders)) {
-        $html = str_replace(array_keys($placeholders), array_values($placeholders), $html);
-    }
-
-    return trim($html);
+    return $cache = $posts;
 }
 
 /**
@@ -169,6 +301,9 @@ function minify_html($html) {
  * Supports comma-separated multi-categorization.
  */
 function get_categories() {
+    static $cache = null; // appelé par le pied de page de chaque page
+    if ($cache !== null) return $cache;
+
     $posts      = get_blog_posts();
     $categories = [];
 
@@ -188,31 +323,40 @@ function get_categories() {
         }
     }
 
-    return $categories;
+    return $cache = $categories;
+}
+
+/**
+ * Fichier exclu par [ignore] ignore_files (séparé par espaces ou virgules).
+ */
+function susie_is_ignored($filename) {
+    global $config;
+    $list = preg_split('/[\s,]+/', $config['ignore']['ignore_files'] ?? '', -1, PREG_SPLIT_NO_EMPTY);
+    return in_array($filename, $list, true);
+}
+
+/**
+ * Minuscules sans accents ni ligatures ("Œuvre" -> "oeuvre").
+ * Même règle que normalize() dans search.js : modifier les deux ensemble.
+ */
+function susie_fold($text) {
+    $text = mb_strtolower($text, 'UTF-8');
+    $text = preg_replace('/\p{Mn}+/u', '', $text); // accents "décomposés"
+    return strtr($text, [
+        'à'=>'a', 'á'=>'a', 'â'=>'a', 'ã'=>'a', 'ä'=>'a', 'å'=>'a', 'ç'=>'c',
+        'è'=>'e', 'é'=>'e', 'ê'=>'e', 'ë'=>'e', 'ì'=>'i', 'í'=>'i', 'î'=>'i', 'ï'=>'i',
+        'ñ'=>'n', 'ò'=>'o', 'ó'=>'o', 'ô'=>'o', 'õ'=>'o', 'ö'=>'o', 'ø'=>'o',
+        'ù'=>'u', 'ú'=>'u', 'û'=>'u', 'ü'=>'u', 'ý'=>'y', 'ÿ'=>'y',
+        'œ'=>'oe', 'æ'=>'ae',
+    ]);
 }
 
 /**
  * URL Slugifier: converts spaces, accents, and special characters into clean hyphens.
  */
 function slugify($text) {
-    $text = strtolower($text);
-    $text = str_replace(
-        ['à','â','ä','é','è','ê','ë','î','ï','ô','ö','ù','û','ü','ç'],
-        ['a','a','a','e','e','e','e','i','i','o','o','u','u','u','c'],
-        $text
-    );
-    $text = preg_replace('/[^a-z0-9]+/', '-', $text);
+    $text = preg_replace('/[^a-z0-9]+/', '-', susie_fold($text));
     return trim($text, '-');
-}
-
-/**
- * Minifies CSS strings natively.
- */
-function minify_css($css) {
-    $css = preg_replace('!/\*[^*]*\*+([^/*][^*]*\*+)*/!', '', $css);
-    $css = str_replace(["\r\n", "\r", "\n", "\t"], '', $css);
-    $css = preg_replace('/\s*([\{\}\:\;,])\s*/', '$1', $css);
-    return trim(preg_replace('/\s+/', ' ', $css));
 }
 
 /**

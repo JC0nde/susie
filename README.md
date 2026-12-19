@@ -14,8 +14,14 @@
 - **Blazing Fast:** Compiles your entire site in milliseconds.
 - **Suckless Architecture:** Only standard UNIX tools (`bash`, `grep`, `sed`, `awk`) and native PHP.
 - **Zero-Downtime Atomic Swaps:** Production builds are compiled in a staging area and swapped instantly to prevent downtime.
-- **Asset Pipeline:** Automated CSS minification and JavaScript bundling built-in.
-- **Image Matrix Optimization:** Automatic conversion and resizing of raster images to next-gen WebP formats.
+- **Asset Pipeline:** Built-in CSS, JavaScript and HTML minifiers written in PHP (`minify.php`): no esbuild, no terser, nothing to install.
+- **Image Optimization:** Images are resized (never enlarged) for desktop and mobile and converted to WebP with `cwebp` or PHP's GD, with a graceful fallback. Tuned in the `[images]` section of `config.ini`.
+- **Drafts:** `draft: true` in a post's front matter keeps it out of the site, sitemap, RSS, `llms.txt` and search. `./dev.sh` shows drafts, `./build.sh` never does.
+- **Safe builds:** `build.sh` stops at the first error, runs `check.sh` on a staging folder and only then swaps it into `dist/`.
+- **Link checker:** `php check-links.php [dist|dist_tmp|dist_dev]` reports broken internal links, missing images and dead `#anchors` on demand.
+- **Search:** Client-side, accent-insensitive search (Ctrl+K or `/`) with a chunked index.
+- **Languages:** Interface texts live in `lang/` (English and French included).
+- **Privacy-friendly comments:** Mastodon replies, loaded only when the reader scrolls to them, sanitised in the browser.
 - **AI-Ready (Native `llms.txt`):** Automatically maps and generates a dynamic context discovery manifest for LLMs and AI crawlers on every build.
 - **SEO & Syndication:** Built-in dynamic XML sitemaps and universal RSS feed generation.
 - **Live Dev Mode:** Includes a lightweight hot-reloading mechanism for local development.
@@ -25,11 +31,16 @@
 ```text
 .
 ├── dist/               # Compiled production-ready static files (gitignored)
+├── components/         # Header, footer, schema.org, e-mail link
 ├── generators/         # Core PHP page and post compilers
 ├── images/             # Raw image assets (PNG, JPG) to be optimized
 ├── pages/              # Static layout pages (PHP or Markdown)
 ├── posts/              # Markdown blog posts
-├── templates/          # Base HTML layouts (main.php)
+├── lang/               # Interface strings (en.php, fr.php, ...)
+├── layouts/            # Base HTML layout (main.php)
+├── templates/          # Post and category wrappers
+├── check.sh            # Post-build verification (no leaked draft, files present, JS valid)
+├── check-links.php     # On-demand check of links, images and anchors
 ├── build.sh            # The orchestrator pipeline script
 └── config.ini          # Global runtime environment configuration
 ```
@@ -40,7 +51,8 @@ You only need standard terminal utilities and PHP installed locally:
 
 - Bash (4.0+)
 - PHP (8.0+ recommended)
-- cwebp (optional, for automated WebP image optimization)
+- cwebp (optional): used for WebP when installed, otherwise PHP's GD is used
+- Node.js 16+ (optional): only used by `check.sh` to syntax-check the generated inline JavaScript (`node --check`). Without it, that check is skipped
 
 ## Installation & Usage
 
@@ -50,13 +62,21 @@ git clone https://github.com/JC0nde/susie.git
 cd susie
 ```
 2. Configure your site:
-Edit the config.ini file at the root to match your credentials, URLs, and feature preferences (Sitemap, RSS, Search Index, etc.).
+Edit the config.ini file at the root: address, title, author, e-mail, language (`en` or `fr`), timezone, optional header tagline, images, Mastodon instance, features. If you use Mastodon comments, also put your instance in the `connect-src` of the Content-Security-Policy in `.htaccess`.
+
+The repository ships with a small demo (three posts and an About page): replace the files in `posts/` and `pages/`.
+
+About page: the footer links to `/<about_slug>.html` (`about` for English, `a-propos` for French). Name your page accordingly or set `about_slug` in `[site]`.
+
+Icons: any `favicon*.*` and `apple-touch-icon*.*` file at the project root is copied to `dist/` and linked automatically.
+
+Adding a language: copy `lang/en.php` to `lang/xx.php`, translate it and set `lang = "xx"`.
 
 3. Trigger the orchestrator build:
 ```bash
 ./build.sh
 ```
-Your fully optimized static site will be compiled into the dist/ directory, ready to be served by Apache, Nginx, or any static hosting platform.
+Your fully optimized static site will be compiled into the dist/ directory, ready to be served by Apache, Nginx, or any static hosting platform. When you upload with FTP, remember that most clients do not delete remote files: remove stale pages by hand.
 
 4. Developement Mode (with Hot-Reload)
 To preview live changes while writing posts, toggle DEV_MODE=1 and serve the dist/ directory via PHP's built-in server:

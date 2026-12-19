@@ -22,3 +22,6 @@ Thumbs.db
 dist/
 dist_tmp/
 style.min.css
+dist_dev/
+dist_old/
+.php-cache/

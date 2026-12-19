@@ -1,44 +1,42 @@
-<?php
-/**
- * Susie - Common Structural Header Component
- * Assembles the persistent site branding area and the reactive site-wide overlay trigger.
- *
- * @package Susie
- */
-
-global $config;
-?>
+<?php $tagline = trim((string) ($config['site']['tagline'] ?? '')); ?>
 <header class="site-header">
-    <div class="header-container" style="display: flex; justify-content: space-between; align-items: center;">
+    <div class="header-container">
         
-        <a href="/" class="logo" style="text-decoration: none; font-weight: bold;">&lt;<?= htmlspecialchars($config['site']['title'] ?? 'Susie') ?>&gt;</a>
+        <?php if (($current_slug ?? 'index') === 'index'): ?>
+            <h1 class="logo logo-wrapper">
+                <?= htmlspecialchars($config['site']['title'] ?? 'Susie', ENT_QUOTES, 'UTF-8') ?>
+                <?php if ($tagline !== ''): ?><span class="sep">//</span> <?= htmlspecialchars($tagline, ENT_QUOTES, 'UTF-8') ?><?php endif; ?>
+            </h1>
+        <?php else: ?>
+            <a href="/" class="logo logo-wrapper"><?= htmlspecialchars($config['site']['title'] ?? 'Susie', ENT_QUOTES, 'UTF-8') ?>
+                <?php if ($tagline !== ''): ?><span class="sep">//</span> <?= htmlspecialchars($tagline, ENT_QUOTES, 'UTF-8') ?><?php endif; ?>
+            </a>
+        <?php endif; ?>
         
-        <div class="header-right" style="display: flex; align-items: center; gap: 20px;">
-            
+        <div class="header-right">
             <?php if (($config['features']['generate_search'] ?? 'false') === 'true'): ?>
-                <button id="search-trigger" style="background: none; border: none; color: var(--muted-color); font-family: monospace; padding: 0; cursor: pointer; font-size: 18px;">
-                    <span style="color: var(--accent-color);">/</span> search
+                <button type="button" aria-label="<?= htmlspecialchars(t('search.open')) ?>" id="search-trigger" class="search-trigger">
+                    <span class="search-accent">/</span> <?= htmlspecialchars(t('search.label')) ?>
                 </button>
             <?php endif; ?>
-
         </div>
     </div>
 </header>
 
 <?php if (($config['features']['generate_search'] ?? 'false') === 'true'): ?>
-<div id="search-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(18, 18, 18, 0.95); z-index: 1000; padding: 2rem;">
-    <div style="background: var(--code-bg, #1e1e1e); max-width: 600px; margin: 10% auto; padding: 20px; border: 1px solid var(--border-color, #333);">
-        <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 15px;">
-            <span style="color: var(--accent-color); font-family: monospace;">/</span>
-            <input type="text" id="search-input" placeholder="search articles..." style="width: 100%; background: none; border: none; color: var(--text-color); font-family: monospace; font-size: 18px; outline: none;">
+<div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="<?= htmlspecialchars(t('search.dialog')) ?>" data-no-results="<?= htmlspecialchars(t('search.no_results')) ?>" data-unavailable="<?= htmlspecialchars(t('search.unavailable')) ?>">
+    <div class="search-modal-box">
+        <div class="search-input-group">
+            <span class="search-accent">/</span>
+            <input type="text" id="search-input" class="search-input" placeholder="<?= htmlspecialchars(t('search.placeholder')) ?>" aria-label="<?= htmlspecialchars(t('search.input_label')) ?>" autocomplete="off">
         </div>
-        <hr style="border: none; border-top: 1px solid var(--border-color, #333); margin: 10px 0;">
+        <hr class="search-divider">
         
-        <ul id="search-results" style="list-style: none; padding: 0; margin-top: 20px; max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;"></ul>
-        <div style="text-align: right; margin-top: 15px;">
-            <small style="color: var(--muted-color); font-family: monospace; font-size: 11px;">[ESC to close]</small>
+        <ul id="search-results" class="search-results"></ul>
+        <div class="search-footer">
+            <small class="search-hint"><?= htmlspecialchars(t('search.hint')) ?></small>
         </div>
     </div>
 </div>
-
 <?php endif; ?>
+

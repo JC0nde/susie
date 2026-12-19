@@ -18,44 +18,64 @@ if (!is_dir($posts_root)) {
     exit(0);
 }
 
-$ignore_files = array_filter(explode(' ', $config['ignore']['ignore_files'] ?? ''));
 $default_description = $config['site']['description'] ?? 'A minimalist post powered by Susie.';
 
 // Computed once for the whole batch, not once per post: gives us
 // date-sorted ordering for prev/next links without every post re-scanning
 // and re-parsing every other post's front matter from disk.
-$all_posts = get_blog_posts();
+$all_posts  = get_blog_posts();
 $slug_index = [];
 foreach ($all_posts as $i => $p) {
     $slug_index[$p['slug']] = $i;
 }
 
-@mkdir(__DIR__ . '/../dist_tmp/blog', 0777, true);
+$out_blog_dir = __DIR__ . '/../dist_tmp/blog';
+if (!is_dir($out_blog_dir)) {
+    @mkdir($out_blog_dir, 0755, true);
+}
 
-$parsedown = new Parsedown();
 $wrapper = __DIR__ . '/../templates/post_wrapper.php';
 
-foreach (glob($posts_root . '/*.md') as $markdown_file) {
+$iterator = new RecursiveIteratorIterator(
+    new RecursiveDirectoryIterator($posts_root, FilesystemIterator::SKIP_DOTS)
+);
+
+$markdown_files = [];
+foreach ($iterator as $fileInfo) {
+    if ($fileInfo->isFile() && strtolower($fileInfo->getExtension()) === 'md') {
+        $markdown_files[] = $fileInfo->getPathname();
+    }
+}
+sort($markdown_files);
+
+foreach ($markdown_files as $markdown_file) {
     $filename_raw = basename($markdown_file);
-    if (in_array($filename_raw, $ignore_files)) {
+    if (susie_is_ignored($filename_raw)) {
         echo "[IGNORE] Ingestion Rule: Markdown post ignored -> {$filename_raw}" . PHP_EOL;
         continue;
     }
 
     $filename_slug = basename($markdown_file, '.md');
-    $current_slug = 'blog/' . $filename_slug;
+    $current_slug  = 'blog/' . $filename_slug;
 
     $parsed = parse_front_matter($markdown_file);
-    $meta = $parsed['meta'];
-    $clean_markdown = apply_responsive_images($parsed['markdown']);
-    $content = $parsedown->text($clean_markdown);
+    $meta   = $parsed['meta'];
+    if (susie_is_draft($meta)) {
+        echo "[IGNORE] Brouillon (draft) : {$filename_raw}" . PHP_EOL;
+        continue;
+    }
 
-    $title       = $meta['title'] ?? ucwords(str_replace('-', ' ', $filename_slug));
-    $description = $meta['description'] ?? $default_description;
-    $lang        = $meta['lang'] ?? $site_lang;
-    $date        = $meta['date'] ?? date('Y-m-d');
-    $author      = $meta['author'] ?? $site_author;
-    $category    = $meta['category'] ?? 'General';
+    $content = susie_render_markdown($parsed['markdown']);
+
+    $raw_category = trim((string) ($meta['category'] ?? ''));
+    $title        = $meta['title'] ?? ucwords(str_replace('-', ' ', $filename_slug));
+    $seo_title    = $meta['seo_title'] ?? null;
+    $description  = $meta['description'] ?? $default_description;
+    $image        = $meta['image'] ?? null;
+    $lang         = $meta['lang'] ?? $site_lang;
+    $date         = $meta['date'] ?? date('Y-m-d');
+    $author       = $meta['author'] ?? $site_author;
+    $category     = $raw_category !== '' ? $raw_category : t('post.default_category');
 
     $prev_post = null;
     $next_post = null;
@@ -68,7 +88,7 @@ foreach (glob($posts_root . '/*.md') as $markdown_file) {
     if (file_exists($wrapper)) {
         ob_start();
         include $wrapper;
-        file_put_contents(__DIR__ . "/../dist_tmp/blog/{$filename_slug}.html", minify_html(ob_get_clean()));
+        file_put_contents("{$out_blog_dir}/{$filename_slug}.html", minify_html(ob_get_clean()));
     }
 
     echo "[POST]  Generated : dist_tmp/blog/{$filename_slug}.html" . PHP_EOL;
