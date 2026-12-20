@@ -66,7 +66,7 @@ cd susie
 2. Configure your site:
 Edit the config.ini file at the root: address, title, author, e-mail, language (`en` or `fr`), timezone, optional header tagline, images, Mastodon instance, features. If you use Mastodon comments, also put your instance in the `connect-src` of the Content-Security-Policy in `.htaccess`.
 
-The repository ships with a small demo (three posts and an About page): replace the files in `posts/` and `pages/`.
+The repository ships with a small demo (three posts and an About page): replace the files in `posts/` and `pages/` ; the demo home page (`pages/index.php`) takes its title and description from `home_title` and `home_description` in `config.ini`, so you rarely need to edit it.
 
 About page: the footer links to `/<about_slug>.html` (`about` for English, `a-propos` for French) when `pages/<about_slug>.md` exists, and shows no link otherwise. Name your page accordingly or set `about_slug` in `[site]`.
 

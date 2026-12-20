@@ -19,6 +19,7 @@ mkdir -p "$WORK/images"
 cp -R build.sh check.sh colors.sh functions.php minify.php images.php router.php dev.sh search.js style.css \
       Parsedown.php generators components layouts templates lang "$WORK/" 2>/dev/null
 cp -R tests/fixtures/posts tests/fixtures/pages "$WORK/"
+cp pages/index.php "$WORK/pages/index.php"   # the real home page, driven by config.ini
 cp tests/fixtures/config.ini "$WORK/config.ini"
 cp tests/fixtures/pic.jpg "$WORK/images/pic.jpg"
 cd "$WORK"
@@ -41,6 +42,8 @@ expect "llms.txt has no draft"               '! grep -qi "secret" $D/llms.txt'
 expect "search finds accents (idx files)"    'ls $D/search/idx-*.json >/dev/null 2>&1 && grep -rq "oeuvre" $D/search'
 expect "search has no draft"                 '! grep -rqi "secret\|should-not-leak" $D/search'
 expect "French date with 1er rule and time"  'grep -q "mardi 1er décembre 2026 à 14:30" $D/blog/premier.html'
+expect "home title and description come from config.ini"  'grep -q "<title>Fixture home title</title>" $D/index.html && grep -q "Fixture home description" $D/index.html'
+expect "home lists the post, not the draft" 'grep -q "Un été" $D/index.html && ! grep -q "Secret draft" $D/index.html'
 expect "category page generated"             'ls $D/categorie/*.html >/dev/null 2>&1'
 expect "image converted (webp or fallback)"  'ls $D/images/pic*.* >/dev/null 2>&1'
 expect "post references the converted image" 'grep -q "/images/pic" $D/blog/premier.html'
@@ -63,7 +66,7 @@ fi
 expect "failed build leaves dist/ untouched" 'diff -rq dist_before dist >/dev/null'
 
 # DEV_MODE shows drafts, in dist_dev/ only
-cp tests/fixtures/pages/index.php pages/index.php 2>/dev/null || cp "$ROOT/tests/fixtures/pages/index.php" pages/index.php
+cp "$ROOT/pages/index.php" pages/index.php
 DEV_MODE=1 bash build.sh > build3.log 2>&1
 expect "DEV_MODE publishes drafts in dist_dev" '[ -f dist_dev/blog/brouillon.html ]'
 expect "DEV_MODE leaves dist/ without drafts" '[ ! -e dist/blog/brouillon.html ]'

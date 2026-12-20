@@ -4,6 +4,19 @@ Versions follow `MAJOR.MINOR.PATCH` and are tagged on GitHub (`v1.0.0`).
 Read the **Upgrade notes** of every version between yours (see the `VERSION`
 file) and the one you install. Run `./test.sh` after updating.
 
+## 1.0.1 - 2026-12-20
+
+### Changed
+- The demo home page (`pages/index.php`) no longer contains any text of yours: its
+  title and description come from `[site]` `home_title` / `home_description` in
+  `config.ini` (default: `title` / `description`). A new site only has to edit
+  `config.ini`.
+
+### Upgrade notes
+- None required. `pages/index.php` stays yours (`merge=ours`): if you customised it,
+  keep it. To use the config-driven version instead, add `home_title` and
+  `home_description` to `config.ini`, then `git checkout susie/main -- pages/index.php`.
+
 ## 1.0.0 - 2026-12-19
 
 First version in sync with the author's production blog.

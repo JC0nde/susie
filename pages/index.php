@@ -1,9 +1,11 @@
 <?php
-$title = "My Susie blog";
-$description = "A static blog generated with Susie: plain Markdown, no database, no tracker.";
-$lang = $site_lang;
+// Home page: a blog listing. Nothing to edit here: the title and description
+// come from config.ini ([site] home_title / home_description, falling back to
+// title / description), so this file stays identical to Susie's and updates cleanly.
+$title       = $config['site']['home_title'] ?? $config['site']['title'] ?? 'Susie';
+$description = $config['site']['home_description'] ?? $config['site']['description'] ?? '';
+$lang        = $site_lang;
 
-// Latest posts first
 $posts = get_blog_posts();
 $parsedown = new Parsedown();
 ?>
@@ -14,16 +16,16 @@ $parsedown = new Parsedown();
     <?php else: ?>
         <div class="posts-list">
             <?php foreach ($posts as $post): ?>
-                <article class="post-preview" style="padding-bottom: 40px;">
-                    <h2 class="post-title" style="font-size: 1.8rem; margin: 10px 0;">
-                        <a href="/blog/<?= htmlspecialchars($post['slug']) ?>.html"><?= htmlspecialchars($post['title']) ?></a>
+                <article class="post-preview">
+                    <h2 class="post-title">
+                        <a href="/blog/<?= htmlspecialchars($post['slug'], ENT_QUOTES, 'UTF-8') ?>.html"><?= htmlspecialchars($post['title'], ENT_QUOTES, 'UTF-8') ?></a>
                     </h2>
 
                     <div class="excerpt">
                         <?= $parsedown->text(apply_responsive_images($post['excerpt_markdown'])) ?>
                     </div>
 
-                    <a href="/blog/<?= htmlspecialchars($post['slug']) ?>.html" class="read-more"><?= htmlspecialchars(t('post.read_more')) ?></a>
+                    <a href="/blog/<?= htmlspecialchars($post['slug'], ENT_QUOTES, 'UTF-8') ?>.html" class="read-more"><?= htmlspecialchars(t('post.read_more')) ?></a>
                 </article>
             <?php endforeach; ?>
         </div>
