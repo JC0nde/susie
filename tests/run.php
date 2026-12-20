@@ -170,6 +170,20 @@ foreach ($langs as $code => $strings) {
     check("lang: $code months has 12 entries", count($strings['date.months'] ?? []) === 12);
     check("lang: $code days has 7 entries", count($strings['date.days'] ?? []) === 7);
 }
+
+// Every terminal message used by the code exists in the language files.
+$used = [];
+foreach (array_merge(glob(__DIR__ . '/../*.sh'), glob(__DIR__ . '/../*.php'), glob(__DIR__ . '/../generators/*.php')) as $file) {
+    $code = file_get_contents($file);
+    if (preg_match_all('/\$\(cli ([A-Z_]+)/', $code, $m)) foreach ($m[1] as $k) $used[strtolower($k)] = basename($file);
+    if (preg_match_all("/t\\('cli\\.([a-z_]+)'/", $code, $m)) foreach ($m[1] as $k) $used[$k] = basename($file);
+    if (preg_match_all('/\bcli ([A-Z][A-Z_]{2,})/', $code, $m)) foreach ($m[1] as $k) $used[strtolower($k)] = basename($file);
+}
+foreach ($used as $key => $file) {
+    check("lang: cli.$key (used in $file) exists in en.php", isset($langs['en']["cli.$key"]));
+}
+$unused = array_diff(array_map(fn($k) => substr($k, 4), array_filter(array_keys($langs['en']), fn($k) => str_starts_with($k, 'cli.'))), array_keys($used));
+check('lang: no unused cli.* message', !$unused, 'unused: ' . implode(', ', $unused));
 check('lang: en does not use the French "1er" rule', ($langs['en']['date.first'] ?? null) === false);
 foreach ($langs as $code => $strings) {
     check("lang: $code date.first is a boolean", is_bool($strings['date.first'] ?? null));

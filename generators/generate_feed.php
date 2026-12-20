@@ -60,4 +60,4 @@ $rss .= '</channel>' . PHP_EOL;
 $rss .= '</rss>' . PHP_EOL;
 
 file_put_contents($staging_root . '/feed.xml', $rss);
-echo "[BUILD] Syndication Module: feed.xml generated." . PHP_EOL;
+echo "[BUILD] " . t('cli.feed_done') . PHP_EOL;

@@ -24,7 +24,7 @@ date_default_timezone_set($config['site']['timezone'] ?? 'UTC');
  *
  * @return string|array
  */
-function t(string $key, array $vars = []) {
+function susie_strings(): array {
     static $strings = null;
     if ($strings === null) {
         global $site_lang;
@@ -34,12 +34,27 @@ function t(string $key, array $vars = []) {
             $strings = array_replace($strings, require __DIR__ . "/lang/$code.php");
         }
     }
-    $value = $strings[$key] ?? $key;
+    return $strings;
+}
+
+function t(string $key, array $vars = []) {
+    $value = susie_strings()[$key] ?? $key;
     if (!is_string($value)) return $value;
     foreach ($vars as $k => $v) {
         $value = str_replace('%' . $k . '%', (string) $v, $value);
     }
     return $value;
+}
+
+/** Strings whose key starts with $prefix (used to hand terminal messages to the shell scripts). */
+function t_all(string $prefix): array {
+    return array_filter(susie_strings(), fn($v, $k) => str_starts_with($k, $prefix) && is_string($v), ARRAY_FILTER_USE_BOTH);
+}
+
+/** True when the about page exists (pages/<about_slug>.md or .php): the footer link is shown only then. */
+function susie_about_exists(): bool {
+    $base = __DIR__ . '/pages/' . susie_about_slug();
+    return is_file($base . '.md') || is_file($base . '.php');
 }
 
 /** Slug of the "about" page (lang string, overridable with about_slug in [site]). */

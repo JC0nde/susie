@@ -12,7 +12,7 @@ global $config;
 $enabled = ($config['features']['generate_categories'] ?? 'true') === 'true';
 
 if (!$enabled) {
-    echo "[SKIP]  Category Module: Listing framework deactivated in config.ini." . PHP_EOL;
+    echo "[SKIP]  " . t('cli.cat_off') . PHP_EOL;
     exit(0);
 }
 
@@ -44,9 +44,9 @@ if (!empty($categories)) {
         }
 
         file_put_contents($cat_dir . '/' . $cat_slug . '.html', minify_html($html));
-        echo "[CAT]   Generated compilation index: dist_tmp/categorie/{$cat_slug}.html" . PHP_EOL;
+        echo "[CAT]   " . t('cli.cat_generated', ['slug' => $cat_slug]) . PHP_EOL;
     }
 } else {
-    echo "[SKIP]  Category Module: No posts categorized — skipping rendering pass." . PHP_EOL;
+    echo "[SKIP]  " . t('cli.cat_none') . PHP_EOL;
 }
 

@@ -18,7 +18,9 @@ $_linkedin_url = $config['social']['linkedin'] ?? '';
         <nav class="main-nav">
             <ul>
                 <li><a href="/"><?= htmlspecialchars(t('nav.home')) ?></a></li>
+                <?php if (susie_about_exists()): ?>
                 <li><a href="/<?= htmlspecialchars(susie_about_slug()) ?>.html"><?= htmlspecialchars(t('nav.about')) ?></a></li>
+                <?php endif; ?>
             </ul>
         </nav> 
     </div>

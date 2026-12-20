@@ -31,7 +31,7 @@ foreach ($files as $file) {
 
     $filename_raw = $file->getBasename();
     if (susie_is_ignored($filename_raw)) {
-        echo "[IGNORE] Ingestion Rule: Static page ignored -> {$filename_raw}" . PHP_EOL;
+        echo "[IGNORE] " . t('cli.page_ignored', ['file' => $filename_raw]) . PHP_EOL;
         continue;
     }
 
@@ -58,7 +58,7 @@ foreach ($files as $file) {
         $parsed = parse_front_matter($filepath);
         $meta   = $parsed['meta'];
         if (susie_is_draft($meta)) {
-            echo "[IGNORE] Brouillon (draft) : {$filename_raw}" . PHP_EOL;
+            echo "[IGNORE] " . t('cli.draft_ignored', ['file' => $filename_raw]) . PHP_EOL;
             continue;
         }
 
@@ -90,5 +90,5 @@ foreach ($files as $file) {
         file_put_contents($output_html, minify_html(ob_get_clean()));
     }
 
-    echo "[PAGE]  Generated [ {$extension} -> HTML ] : dist_tmp/{$filename_slug}.html" . PHP_EOL;
+    echo "[PAGE]  " . t('cli.page_generated', ['ext' => $extension, 'slug' => $filename_slug]) . PHP_EOL;
 }

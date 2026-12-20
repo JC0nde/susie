@@ -138,4 +138,4 @@ file_put_contents(
     "<IfModule mod_headers.c>\n    Header set X-Robots-Tag \"noindex\"\n</IfModule>\n"
 );
 
-echo "[SEARCH] Indexing framework completed: {$word_chunks_written} word chunk(s), {$docs_chunks_written} doc chunk(s), " . count($docs) . " document(s) indexed." . PHP_EOL;
+echo "[SEARCH] " . t('cli.search_done', ['words' => $word_chunks_written, 'docs' => $docs_chunks_written, 'count' => count($docs)]) . PHP_EOL;

@@ -13,15 +13,16 @@ FAILED=0
 ok()   { echo "${GREEN}[OK]${RESET}    $1"; }
 fail() { echo "${RED}[FAIL]${RESET}  $1"; FAILED=1; }
 
-[ -d "$DIR" ] || { fail "Dossier introuvable : $DIR"; exit 1; }
+[ -d "$DIR" ] || { fail "$(cli CHECK_DIR_MISSING dir="$DIR")"; exit 1; }
 
 PHP_FLAGS=""
 if [ -d ".php-cache" ] && php -m 2>/dev/null | grep -qi '^opcache$'; then
     PHP_FLAGS="-d opcache.enable_cli=1 -d opcache.file_cache=$(pwd)/.php-cache -d opcache.validate_timestamps=1"
 fi
 
-CONFIG="$(php $PHP_FLAGS generators/export_config.php)" || { fail "config.ini illisible"; exit 1; }
+CONFIG="$(php $PHP_FLAGS generators/export_config.php)" || { fail "$(cli CHECK_CONFIG_BAD)"; exit 1; }
 eval "$CONFIG"
+SUSIE_CLI_LOADED=1
 BASE="${SITE_BASE_URL%/}"
 
 # Liste des sources : "hidden <slug>" (brouillon ou ignoré), "post <slug>"
@@ -40,25 +41,25 @@ SOURCES="$(php $PHP_FLAGS -r '
             elseif ($root === "posts" || $slug === susie_about_slug()) echo "post $slug\n";
         }
     }
-')" || { fail "Lecture de posts/ et pages/ impossible"; exit 1; }
+')" || { fail "$(cli CHECK_SOURCES_BAD)"; exit 1; }
 
 # 1. Aucun brouillon (draft: true ou ignore_files) publié ni référencé
 leaks=0
 while read -r kind slug; do
     [ "$kind" = "hidden" ] || continue
     if [ -e "$DIR/$slug.html" ]; then
-        fail "Brouillon publié : $DIR/$slug.html"; leaks=1
+        fail "$(cli CHECK_DRAFT_PUBLISHED path="$DIR/$slug.html")"; leaks=1
     fi
     pattern="(\"|${BASE//./\\.})(\\\\?/)${slug//\//\\\\?/}\\.html"
     found=$(grep -rlIE -- "$pattern" "$DIR" | tr '\n' ' ')
     if [ -n "$found" ]; then
-        fail "Brouillon '$slug' référencé dans : $found"; leaks=1
+        fail "$(cli CHECK_DRAFT_REFERENCED slug="$slug" files="$found")"; leaks=1
     fi
 done <<< "$SOURCES"
 if [ "${DEV_MODE:-0}" = "1" ]; then
-    echo "${YELLOW}[WARN]${RESET}  Mode dev : les brouillons \"draft: true\" sont visibles"
+    echo "${YELLOW}[WARN]${RESET}  $(cli CHECK_DEV_DRAFTS)"
 elif [ "$leaks" -eq 0 ]; then
-    ok "Aucun brouillon dans le site, le sitemap, le RSS, llms.txt ni la recherche"
+    ok "$(cli CHECK_NO_LEAK)"
 fi
 
 # 2. Les fichiers attendus sont là et non vides
@@ -72,17 +73,17 @@ while read -r kind slug; do
 done <<< "$SOURCES"
 missing=0
 for f in $expected; do
-    [ -s "$DIR/$f" ] || { fail "Fichier absent ou vide : $f"; missing=1; }
+    [ -s "$DIR/$f" ] || { fail "$(cli CHECK_FILE_MISSING file="$f")"; missing=1; }
 done
-[ "$missing" -eq 0 ] && ok "Pages et fichiers attendus présents"
+[ "$missing" -eq 0 ] && ok "$(cli CHECK_FILES_OK)"
 
 # 3. Pas d'avertissement PHP imprimé dans les pages
 errors=$(grep -rlE '(Warning|Notice|Deprecated|Fatal error|Parse error)(</b>)?: .*\.php(</b>)? on line' "$DIR" | tr '\n' ' ')
-if [ -n "$errors" ]; then fail "Erreur PHP visible dans : $errors"; else ok "Aucune erreur PHP dans les pages"; fi
+if [ -n "$errors" ]; then fail "$(cli CHECK_PHP_ERROR files="$errors")"; else ok "$(cli CHECK_PHP_OK)"; fi
 
 # 4. Aucun fichier source ou de configuration
 private=$(find "$DIR" -type f \( -name "*.md" -o -name "*.ini" -o -name "*.sh" -o -name "*.php" -o -name "*.env" \) | tr '\n' ' ')
-if [ -n "$private" ]; then fail "Fichiers à ne pas publier : $private"; else ok "Aucun fichier source publié"; fi
+if [ -n "$private" ]; then fail "$(cli CHECK_PRIVATE files="$private")"; else ok "$(cli CHECK_PRIVATE_OK)"; fi
 
 # 5. Syntaxe du JavaScript en un seul appel Node (sans exécution)
 # Node sert seulement à relire le JavaScript (sans l'exécuter) : ce n'est pas une
@@ -90,7 +91,7 @@ if [ -n "$private" ]; then fail "Fichiers à ne pas publier : $private"; else ok
 # sont ignorées, elles rejetteraient du code correct.
 node_major=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null)
 if [ "${node_major:-0}" -lt 16 ]; then
-    echo "${YELLOW}[SKIP]${RESET}  Pas de node 16 ou plus récent : JavaScript non vérifié"
+    echo "${YELLOW}[SKIP]${RESET}  $(cli CHECK_NODE_SKIP)"
 else
     tmp=$(mktemp -d)
     php $PHP_FLAGS -r '
@@ -121,9 +122,9 @@ else
             }
         }
     ' "$tmp" 2>/dev/null; then
-        fail "JavaScript invalide détecté dans $DIR"
+        fail "$(cli CHECK_JS_BAD dir="$DIR")"
     else
-        ok "JavaScript syntaxiquement correct"
+        ok "$(cli CHECK_JS_OK)"
     fi
     rm -rf "$tmp"
 fi

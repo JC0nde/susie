@@ -84,4 +84,4 @@ if ($posts_links !== '') {
 }
 
 file_put_contents(__DIR__ . '/../dist_tmp/llms.txt', $output);
-echo "[LLM]   Automated Syndication: Dynamic llms.txt context index generated via PHP.\n";
+echo "[LLM]   " . t('cli.llms_done') . PHP_EOL;

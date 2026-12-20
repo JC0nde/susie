@@ -27,3 +27,21 @@ colorize() {
         printf '%s\n' "${color}${tag}${RESET}${line#"$tag"}"
     done
 }
+
+# Message du terminal dans la langue de config.ini (textes : lang/*.php, clés cli.*).
+#   cli BUILD_DONE ms=120 dir=dist
+# Les variables CLI_* sont lues une seule fois ; build.sh et check.sh les ont
+# déjà chargées avec le reste de la configuration.
+cli() {
+    if [ -z "${SUSIE_CLI_LOADED:-}" ]; then
+        eval "$(php generators/export_config.php 2>/dev/null | grep '^CLI_')"
+        SUSIE_CLI_LOADED=1
+    fi
+    local var="CLI_$1" text pair
+    text="${!var:-$1}"
+    shift
+    for pair in "$@"; do
+        text="${text//%${pair%%=*}%/${pair#*=}}"
+    done
+    printf '%s' "$text"
+}

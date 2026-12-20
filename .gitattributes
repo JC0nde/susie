@@ -1,0 +1,4 @@
+config.ini merge=ours
+pages/** merge=ours
+posts/** merge=ours
+images/** merge=ours

@@ -15,7 +15,7 @@ if (!empty($config['mastodon']['id']) && !empty($config['mastodon']['instance'])
 $person_entity = [
     '@type' => 'Person',
     'name'  => $author_name,
-    'url'   => $clean_base . '/' . susie_about_slug() . '.html'
+    'url'   => $clean_base . (susie_about_exists() ? '/' . susie_about_slug() . '.html' : '/')
 ];
 if (!empty($same_as)) {
     $person_entity['sameAs'] = $same_as;

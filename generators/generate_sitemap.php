@@ -101,4 +101,4 @@ foreach ($html_files as $file) {
 $sitemap .= '</urlset>' . PHP_EOL;
 
 file_put_contents($staging_root . '/sitemap.xml', $sitemap);
-echo "[BUILD] Syndication Module: sitemap.xml generated." . PHP_EOL;
+echo "[BUILD] " . t('cli.sitemap_done') . PHP_EOL;

@@ -18,15 +18,15 @@ SERVER_PID=$!
 stop() {
     kill $SERVER_PID 2>/dev/null
     echo ""
-    echo "${YELLOW}[CLEAN]${RESET}  Rebuild de production..."
+    echo "${YELLOW}[CLEAN]${RESET}  $(cli DEV_CLEAN)"
     DEV_MODE=0 ./build.sh
     exit
 }
 trap stop INT TERM HUP
 
 echo ""
-echo "${GREEN}[SERVER]${RESET} Serveur : http://localhost:$PORT"
-echo "${GREEN}[WATCH]${RESET}  Surveillance des fichiers (Ctrl+C pour arreter)..."
+echo "${GREEN}[SERVER]${RESET} $(cli DEV_SERVER port="$PORT")"
+echo "${GREEN}[WATCH]${RESET}  $(cli DEV_WATCH)"
 echo ""
 
 # Détection de la commande de hash disponible (Linux/Git Bash vs macOS)
@@ -71,7 +71,7 @@ while true; do
     sleep 1
     CURRENT_HASH=$(get_hash)
     if [ "$CURRENT_HASH" != "$LAST_HASH" ]; then
-        echo "${YELLOW}[REBUILD]${RESET} Changement detecte, rebuild..."
+        echo "${YELLOW}[REBUILD]${RESET} $(cli DEV_REBUILD)"
         ./build.sh
         LAST_HASH=$(get_hash)
     fi

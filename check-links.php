@@ -4,15 +4,17 @@
  * Usage : php check-links.php [dist_tmp|dist|dist_dev]
  */
 
+require __DIR__ . '/functions.php';
+
 $target = rtrim($argv[1] ?? 'dist_tmp', '/');
 if (!is_dir($target)) {
-    fwrite(STDERR, "Dossier introuvable : {$target}" . PHP_EOL);
+    fwrite(STDERR, t('cli.links_dir_missing', ['dir' => $target]) . PHP_EOL);
     exit(1);
 }
 
 $root_real = realpath($target);
 if ($root_real === false) {
-    fwrite(STDERR, "Impossible de résoudre le chemin : {$target}" . PHP_EOL);
+    fwrite(STDERR, t('cli.links_path_bad', ['dir' => $target]) . PHP_EOL);
     exit(1);
 }
 $root_norm = rtrim(str_replace('\\', '/', $root_real), '/');
@@ -158,9 +160,9 @@ foreach ($html_files as $rel_page => $dom) {
 }
 
 if ($errors === 0) {
-    echo "[OK] Aucune image locale, lien interne ni ancre manquante dans {$target}/" . PHP_EOL;
+    echo "[OK] " . t('cli.links_ok', ['dir' => $target]) . PHP_EOL;
     exit(0);
 }
 
-echo "[ERR] {$errors} problème(s) détecté(s) dans {$target}/" . PHP_EOL;
+echo "[ERR] " . t('cli.links_errors', ['n' => $errors, 'dir' => $target]) . PHP_EOL;
 exit(1);

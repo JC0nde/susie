@@ -42,3 +42,10 @@ foreach ($config as $section => $values) {
         echo "{$var_name}={$escaped}\n";
     }
 }
+
+// Terminal messages in the language of config.ini: lang key "cli.build_done"
+// becomes the shell variable CLI_BUILD_DONE (see cli() in colors.sh).
+foreach (t_all('cli.') as $key => $text) {
+    $var_name = 'CLI_' . strtoupper(preg_replace('/[^A-Za-z0-9]/', '_', substr($key, 4)));
+    echo $var_name . "='" . str_replace("'", "'\\''", $text) . "'\n";
+}

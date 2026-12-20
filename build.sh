@@ -42,6 +42,7 @@ fi
 
 php $PHP_FLAGS generators/export_config.php > dist_tmp/config.env
 source dist_tmp/config.env
+SUSIE_CLI_LOADED=1
 
 CSS_MODE="$ASSETS_CSS_MODE"
 JS_MODE="$ASSETS_JS_MODE"
@@ -54,7 +55,7 @@ if [ -f "style.css" ]; then
         require 'functions.php';
         echo minify_css(file_get_contents('style.css'));
     " > style.min.css
-    echo "[BUILD] Asset Pipeline: minified style.min.css generated." | colorize
+    echo "[BUILD] $(cli BUILD_CSS)" | colorize
     if [ "$CSS_MODE" = "file" ]; then
         cp style.min.css dist_tmp/style.css
     fi
@@ -75,9 +76,9 @@ if [ -d "images" ]; then
     if [ "$(cat "$OPCACHE_DIR/images.sig" 2>/dev/null)" != "$IMG_SIG" ]; then FORCE="force"; fi
 
     if [ "$IMG_METHOD" = "copy" ]; then
-        echo "[WARN]  Ni cwebp ni l'extension GD de PHP : images copiées sans redimensionnement." | colorize
+        echo "[WARN]  $(cli IMG_COPY_ONLY)" | colorize
     else
-        echo "[BUILD] Images : moteur ${IMG_METHOD}, largeur max ${IMG_MAX}px (mobile ${IMG_MOBILE}px), qualité ${IMG_QUALITY}" | colorize
+        echo "[BUILD] $(cli IMG_ENGINE engine="$IMG_METHOD" max="$IMG_MAX" mobile="$IMG_MOBILE" quality="$IMG_QUALITY")" | colorize
     fi
 
     shopt -s nullglob
@@ -106,7 +107,7 @@ if [ -d "images" ]; then
         fi
 
         if ! result=$(php $PHP_FLAGS generators/convert_image.php "$img" dist_tmp/images $FORCE); then
-            echo "[ERROR] Conversion impossible : $img" | colorize
+            echo "[ERROR] $(cli IMG_FAILED file="$img")" | colorize
             echo "$result"
             exit 1
         fi
@@ -115,7 +116,7 @@ if [ -d "images" ]; then
 
     shopt -u nullglob
     echo "$IMG_SIG" > "$OPCACHE_DIR/images.sig"
-    echo "   -> ${CONVERTED} image(s) processed, ${SKIPPED} skipped (cached)."
+    cli IMG_SUMMARY done="$CONVERTED" skipped="$SKIPPED"; echo
 
     ORPHANS=0
     shopt -s nullglob
@@ -139,7 +140,7 @@ if [ -d "images" ]; then
     done
     shopt -u nullglob
 
-    [ "$ORPHANS" -gt 0 ] && echo "   -> ${ORPHANS} orphan file(s) removed from image directory."
+    [ "$ORPHANS" -gt 0 ] && { cli IMG_ORPHANS n="$ORPHANS"; echo; }
 fi
 
 # ------------------------------------------------------------------------------
@@ -152,7 +153,7 @@ for f in *.js js/*.js; do
 done
 
 if [ -s "dist_tmp/temp_bundle.js" ]; then
-    echo "[BUILD] Script Pipeline: Compiling JavaScript ($JS_MODE strategy)..." | colorize
+    echo "[BUILD] $(cli JS_COMPILE mode="$JS_MODE")" | colorize
 
     php $PHP_FLAGS -r "
         require 'functions.php';
@@ -167,7 +168,7 @@ if [ -s "dist_tmp/temp_bundle.js" ]; then
     "
     [ "$JS_MODE" != "inline" ] && rm -f dist_tmp/temp_bundle.js
 else
-    echo "[SKIP]  Script Pipeline: No active source JavaScript discovered." | colorize
+    echo "[SKIP]  $(cli JS_NONE)" | colorize
     rm -f dist_tmp/temp_bundle.js
 fi
 
@@ -193,24 +194,24 @@ php $PHP_FLAGS generators/generate_categories.php 2>&1 | colorize
 # ------------------------------------------------------------------------------
 # 5 & 6. Condition-Based Search Index & Feed Manifest Synthesizers
 # ------------------------------------------------------------------------------
-echo "[FEED]  Analyzing optional core syndication modules..." | colorize
+echo "[FEED]  $(cli FEEDS_INTRO)" | colorize
 
 if [ "$GEN_SITEMAP" = "true" ]; then
     php $PHP_FLAGS generators/generate_sitemap.php 2>&1 | colorize
 else
-    echo "[SKIP]  Syndication Module: Sitemap indexing framework deactivated." | colorize
+    echo "[SKIP]  $(cli SITEMAP_OFF)" | colorize
 fi
 
 if [ "$GEN_RSS" = "true" ]; then
     php $PHP_FLAGS generators/generate_feed.php 2>&1 | colorize
 else
-    echo "[SKIP]  Syndication Module: RSS transmission feed engine deactivated." | colorize
+    echo "[SKIP]  $(cli RSS_OFF)" | colorize
 fi
 
 if [ "$GEN_SEARCH" = "true" ]; then
     php $PHP_FLAGS generators/generate_search.php 2>&1 | colorize
 else
-    echo "[SKIP]  Search Module: Indexing framework deactivated." | colorize
+    echo "[SKIP]  $(cli SEARCH_OFF)" | colorize
 fi
 
 # ------------------------------------------------------------------------------
@@ -224,12 +225,12 @@ rm -f style.min.css
 if [ -f "generators/generate_llms.php" ]; then
     php $PHP_FLAGS generators/generate_llms.php 2>&1 | colorize
 else
-    echo "[SKIP]  LLM Module: Context discovery matrix framework missing." | colorize
+    echo "[SKIP]  $(cli LLMS_MISSING)" | colorize
 fi
 
 # Vérification avant mise en place : un échec laisse l'ancien dist/ intact
 if ! bash check.sh dist_tmp; then
-    echo "${RED}[ERROR] Vérification échouée : dist/ n'a pas été modifié.${RESET}"
+    echo "${RED}[ERROR] $(cli BUILD_CHECK_FAILED dir="$OUT")${RESET}"
     exit 1
 fi
 
@@ -277,4 +278,4 @@ rm -rf "$BACKUP"
 END_TIME=$(php -r 'echo microtime(true);')
 ELAPSED_MS=$(php -r "echo round(($END_TIME - $START_TIME) * 1000);")
 
-echo "${GREEN}Susie compiled your site successfully in ${ELAPSED_MS}ms dans ${OUT}/${RESET}"
+echo "${GREEN}$(cli BUILD_DONE ms="$ELAPSED_MS" dir="$OUT")${RESET}"

@@ -68,7 +68,7 @@ Edit the config.ini file at the root: address, title, author, e-mail, language (
 
 The repository ships with a small demo (three posts and an About page): replace the files in `posts/` and `pages/`.
 
-About page: the footer links to `/<about_slug>.html` (`about` for English, `a-propos` for French). Name your page accordingly or set `about_slug` in `[site]`.
+About page: the footer links to `/<about_slug>.html` (`about` for English, `a-propos` for French) when `pages/<about_slug>.md` exists, and shows no link otherwise. Name your page accordingly or set `about_slug` in `[site]`.
 
 Icons: any `favicon*.*` and `apple-touch-icon*.*` file at the project root is copied to `dist/` and linked automatically.
 
@@ -85,6 +85,26 @@ To preview live changes while writing posts, toggle DEV_MODE=1 and serve the dis
 ```bash
 ./dev.sh
 ```
+
+## Updating
+
+Your content (`config.ini`, `pages/`, `posts/`, `images/`, your `.htaccess`) is yours; the rest is the engine. Never edit the engine inside your site: change it in Susie, then update.
+
+1. Read `CHANGELOG.md` (your version is in `VERSION`), especially the *Upgrade notes*.
+2. Make sure your work is committed (`git status` is clean).
+3. Tell Git to keep your files when both sides changed them (once per clone):
+   ```bash
+   git config merge.ours.driver true     # the shipped .gitattributes does the rest
+   ```
+4. Update and check:
+   ```bash
+   git pull                              # or: git fetch susie && git merge susie/main
+   ./build.sh && ./test.sh
+   ```
+
+If you deleted the demo posts or pages and Git reports "deleted by us" on them, keep them deleted with `git rm posts/welcome-to-susie.md` (and so on), then commit.
+
+Private site repository: add this repository as a second remote (`git remote add susie https://github.com/JC0nde/susie.git`), and the first time link the histories without touching your files: `git merge susie/main --allow-unrelated-histories -s ours`. After that a plain `git merge susie/main` brings only new changes.
 
 ## License
 

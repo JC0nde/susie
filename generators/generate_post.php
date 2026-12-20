@@ -51,7 +51,7 @@ sort($markdown_files);
 foreach ($markdown_files as $markdown_file) {
     $filename_raw = basename($markdown_file);
     if (susie_is_ignored($filename_raw)) {
-        echo "[IGNORE] Ingestion Rule: Markdown post ignored -> {$filename_raw}" . PHP_EOL;
+        echo "[IGNORE] " . t('cli.post_ignored', ['file' => $filename_raw]) . PHP_EOL;
         continue;
     }
 
@@ -61,7 +61,7 @@ foreach ($markdown_files as $markdown_file) {
     $parsed = parse_front_matter($markdown_file);
     $meta   = $parsed['meta'];
     if (susie_is_draft($meta)) {
-        echo "[IGNORE] Brouillon (draft) : {$filename_raw}" . PHP_EOL;
+        echo "[IGNORE] " . t('cli.draft_ignored', ['file' => $filename_raw]) . PHP_EOL;
         continue;
     }
 
@@ -91,5 +91,5 @@ foreach ($markdown_files as $markdown_file) {
         file_put_contents("{$out_blog_dir}/{$filename_slug}.html", minify_html(ob_get_clean()));
     }
 
-    echo "[POST]  Generated : dist_tmp/blog/{$filename_slug}.html" . PHP_EOL;
+    echo "[POST]  " . t('cli.post_generated', ['slug' => $filename_slug]) . PHP_EOL;
 }
