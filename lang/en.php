@@ -51,6 +51,7 @@ return [
     'date.pattern'        => 'EEEE d MMMM y',
     'date.days'           => ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
     'date.months'         => [1 => 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+    'date.first'          => false, // French only: "1er janvier"
     'decimal_separator'   => '.',
 
     // 404 / empty state

@@ -19,6 +19,7 @@
 - **Drafts:** `draft: true` in a post's front matter keeps it out of the site, sitemap, RSS, `llms.txt` and search. `./dev.sh` shows drafts, `./build.sh` never does.
 - **Safe builds:** `build.sh` stops at the first error, runs `check.sh` on a staging folder and only then swaps it into `dist/`.
 - **Link checker:** `php check-links.php [dist|dist_tmp|dist_dev]` reports broken internal links, missing images and dead `#anchors` on demand.
+- **Tests, separate from the build:** `./test.sh` runs the engine tests (minifiers, front matter, languages, a fixture site built in a temp folder; your content is never touched). `./test.sh site` runs deep checks on your real `dist/` (feeds, canonical URLs, links, comments/CSP coherence). Run them after changing the engine, not on every build.
 - **Search:** Client-side, accent-insensitive search (Ctrl+K or `/`) with a chunked index.
 - **Languages:** Interface texts live in `lang/` (English and French included).
 - **Privacy-friendly comments:** Mastodon replies, loaded only when the reader scrolls to them, sanitised in the browser.
@@ -41,6 +42,7 @@
 ├── templates/          # Post and category wrappers
 ├── check.sh            # Post-build verification (no leaked draft, files present, JS valid)
 ├── check-links.php     # On-demand check of links, images and anchors
+├── test.sh             # Engine tests and deep site checks (tests/)
 ├── build.sh            # The orchestrator pipeline script
 └── config.ini          # Global runtime environment configuration
 ```
