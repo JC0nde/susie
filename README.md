@@ -1,4 +1,4 @@
-<img src="susie.png" alt="Susie Logo" width="300" valign="middle">
+<img src="susie.jpg" alt="Susie Logo" width="300" valign="middle">
 
 #  Susie
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
