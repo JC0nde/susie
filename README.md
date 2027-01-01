@@ -7,8 +7,6 @@
 
 > A minimalist, high-performance static site and blog generator powered by native Bash and PHP. Built with the "suckless" philosophy in mind: no heavy dependencies, no bloated node_modules, just pure speed and efficiency.
 
----
-
 ## Features
 
 - **Blazing Fast:** Compiles your entire site in milliseconds.
