@@ -1,9 +1,6 @@
-<figure>
-  <img src="susie.webp" width="100" alt="Logo SSG SUSIE: Susie Derkins, de la bande dessinée Calvin et Hobbes, debout en salopette avec les sourcils froncés et un regard agacé vers le haut.">
-  <figcaption>Susie Derkins, tirée de <em>Calvin et Hobbes</em> © Bill Watterson / Andrews McMeel Syndication.</figcaption>
-</figure>
-
 #  Susie
+*For SUckless Site... gEnerator?*
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
 [![PHP Version](https://img.shields.io/badge/PHP-8.0%2B-blue.svg)](https://www.php.net/)
 [![Dependencies](https://img.shields.io/badge/Dependencies-Zero-brightgreen.svg)](https://suckless.org/)
